@@ -6,25 +6,26 @@
 
 Tab Station 是一个 Chrome Manifest V3 扩展，把所有窗口中的真实标签页集中到一个管理页里操作。它不是只读的标签列表，而是一个「写穿式」操控台：拖拽、移动、关闭、去重都会直接作用于浏览器中的真实标签页。
 
-扩展附带「稍后阅读」与「已保存窗口」两类本地持久化数据。没有后端服务，不发起网络请求，全部状态保存在 `chrome.storage.local`。
+扩展附带「稍后阅读」与「已保存窗口」两类本地持久化数据。这两类数据与设置保存在 `chrome.storage.local`，实时标签页由 Chrome 管理。站点图标的加载方式见[权限与隐私](#权限与隐私)。
 
 ## 功能特性
 
 - **集中管理真实标签页**：在一个页面查看并操作所有窗口的标签页；支持拖拽排序、跨窗口移动、关闭窗口和拆分到新窗口。点击扩展图标或使用快捷键打开管理页，不接管浏览器新标签页。
 - **三种模式**：全部模式跨窗口按域名聚合，窗口模式按窗口分区展示，已保存窗口展示可复用的窗口卡片。管理页默认进入哪一个标签页视图（全部 / 窗口）可在设置页配置。
-- **搜索与快速定位**：管理页按标题或 URL 筛选真实标签页，已保存窗口还支持按名称及窗口内条目匹配；搜索不改变全局计数与去重范围。在 Chrome 地址栏输入 `ts` 后按 Tab，再输入关键词，可搜索真实标签页、稍后阅读与已保存窗口。
-- **一键去重**：基于全项目统一的 URL 归一化规则识别重复标签页，悬停可预览将保留和关闭的条目，点击直接执行，并优先保留固定标签；点击标签行的重复数徽标可只清理该重复组。
+- **管理页搜索**：按标题或 URL 筛选真实标签页，已保存窗口可按名称或窗口内条目匹配。切换模式保留搜索词，搜索不影响全局计数和去重范围。
+- **地址栏搜索**：输入 `ts` 后按 Tab，再输入关键词。扩展依次匹配打开的标签页、稍后阅读和已保存窗口。前两类按标题或 URL 匹配，已保存窗口只匹配名称。每类最多提供 3 条建议，合计最多 6 条。
+- **一键去重**：忽略 URL 中的 `#` 及其后内容，跨窗口识别重复标签页。组内有固定标签时保留所有固定标签，否则保留最近访问的一页。悬停可预览，点击直接执行。点击行内重复数徽标只清理该组，包括搜索未显示的成员。
 - **稍后阅读**：保存时关闭源标签页；打开时自动从清单移除，也支持直接删除或在新窗口打开。
 - **已保存窗口**：将窗口保存为模板式快照，可反复恢复；已保存窗口支持重命名，条目支持排序、单条打开和删除。
 - **本地优先与多语言界面**：数据仅保存在本机，界面支持简体中文、英语、俄语、韩语、日语和法语；可手动选择或自动跟随浏览器语言，未匹配时默认英语。提供浅色、深色、自动三种主题；页脚可直达品牌官网与设置页。
 
 ## 安装体验
 
-Tab Station 尚未上架 Chrome 应用商店，需要以未打包扩展方式加载。两条路径任选其一。
+推荐从 [Chrome 网上应用店安装 Tab Station](https://chromewebstore.google.com/detail/tab-station/lokmoobdaddobicjomigbfpnflkfedjh)。如需手动加载指定版本或调试本地改动，可选择以下方式。
 
 ### 方式一：下载打包产物（无需 Node 环境）
 
-1. 在仓库的 [Releases](../../releases) 页面下载最新的 `tab-station-<version>.zip`。
+1. 在仓库的 [Releases](https://github.com/0xkangl/tabstation/releases) 页面下载最新的 `tab-station-<version>.zip`。
 2. 解压到一个固定目录——Chrome 会持续引用该目录，删掉扩展就失效。
 3. 打开 Chrome 的 `chrome://extensions/`，开启右上角的「开发者模式」。
 4. 点击「加载已解压的扩展程序」，选择解压出的目录（目录里应能直接看到 `manifest.json`）。
@@ -43,7 +44,9 @@ Tab Station 尚未上架 Chrome 应用商店，需要以未打包扩展方式加
 4. 开启右上角的「开发者模式」。
 5. 点击「加载已解压的扩展程序」，选择仓库下的 `dist/` 目录。
 
-装好后，点击工具栏中的 Tab Station 图标，或使用默认快捷键 `Ctrl+Shift+E`（macOS 为 `Command+Shift+E`）打开管理页。
+### 打开与设置
+
+装好后，点击工具栏中的 Tab Station 图标，或使用默认快捷键 `Ctrl+Shift+E`（macOS 为 `Command+Shift+E`）打开管理页。默认全局共用一个管理页，首次打开进入全部模式。通过管理页页脚或扩展「选项」进入设置页，可改为每个窗口一个管理页、调整默认视图，或开启保存窗口后自动关闭原窗口（默认关闭此选项）。
 
 ## 开发指南
 
@@ -85,7 +88,7 @@ make check       # fmt-check + lint + typecheck + test
 | `ci.yml` | push 到 `main`、针对 `main` 的 PR | `make check` + `make build` |
 | `release.yml` | 推送 `v*` 形式的 tag | 校验版本 → `make check` → `make package` → 创建 GitHub Release 并上传 zip |
 
-CI 跑的是与本地完全相同的 `make check`，因此本地绿灯基本等价于 CI 绿灯。
+本地复现 CI 时使用 Node.js 24，先执行 `pnpm install --frozen-lockfile`，再运行 `make check` 和 `make build`。
 
 ### 版本号的唯一来源
 
@@ -103,19 +106,19 @@ make check
 make package
 
 # 3. 提交并推送版本变更
-rtk git add package.json && rtk git commit -m "chore: release v0.2.0" && rtk git push
+git add package.json && git commit -m "chore: release v0.2.0" && git push
 
 # 4. 打同名 tag 并推送，触发 Release 流水线
-rtk git tag v0.2.0 && rtk git push origin v0.2.0
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
 tag 名中带连字符（如 `v0.2.0-beta.1`）会被自动标记为预发布。Release 说明由 GitHub 依据提交记录自动生成。
 
 流水线失败时的常见原因：tag 与 `package.json` 版本不一致；或仓库 Settings → Actions → Workflow permissions 未允许写入，导致创建 Release 返回 403。
 
-### 上架 Chrome 应用商店
+### 更新 Chrome 网上应用店版本
 
-尚未接入。Chrome Web Store 提供官方 API，上传新版本与提交审核都可以自动化，但**首次创建商店条目必须人工完成**（需注册开发者账号，含一次性注册费，金额以官方页面为准），API 只能更新已存在的条目。拿到 extension ID 之后才能把自动上传接进 `release.yml`。设计与分期见[发布自动化 spec](docs/specs/2026-08-17-release-automation.md)。
+`release.yml` 只发布 GitHub Release。更新商店版本需另行上传对应的 zip 并提交审核。提交前请按实际安装包核对[商店填写资料](docs/chrome-web-store-listing.md)与[宣传素材](chrome-web-store/README.md)，两者目前均以 0.3.0 为基准。
 
 ## 项目结构
 
@@ -154,9 +157,9 @@ tabstation/
 | --- | --- |
 | `tabs` | 读取和操作真实标签页与窗口 |
 | `storage` | 在本机保存设置、稍后阅读和已保存窗口 |
-| `favicon` | 使用 Chrome 本地 favicon 数据展示站点图标 |
+| `favicon` | 网站未提供图标地址或图标加载失败时，通过 Chrome 的 `_favicon/` 接口获取图标 |
 
-Tab Station 没有后端服务，不上传浏览记录，也不做数据分析。
+Tab Station 在本机处理标签页和搜索词，没有开发者后端、云同步或分析服务。[站点图标组件](src/components/Favicon.tsx)优先加载网站提供的图标 URL，可能向图标服务器发送图片请求。
 
 ## 相关文档
 

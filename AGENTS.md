@@ -4,7 +4,7 @@
 
 ## 项目概览
 
-**Tab Station（标签工作站）** —— Chrome Manifest V3 扩展，集中管理真实浏览器 tab，附带「稍后阅读」与「已保存窗口」两类本地持久化数据。无后端、无网络请求；全部状态存于 `chrome.storage.local`。
+**Tab Station（标签工作站）** —— Chrome Manifest V3 扩展，集中管理真实浏览器 tab，附带「稍后阅读」与「已保存窗口」两类本地持久化数据。设置与这两类数据存于 `chrome.storage.local`，实时标签页由 Chrome 管理。无开发者后端，站点图标可能触发图片请求，详见 [README 的权限与隐私](README.md#权限与隐私)。
 
 领域词汇表（ubiquitous language）在 [CONTEXT.md](CONTEXT.md)——写 spec 或代码前先读，术语（管理页/设置页、模式/视图、稍后阅读/已保存窗口、URL 归一化、重复组等）必须与其一致。产品命名写法遵循 [docs/naming.md](docs/naming.md)（normative）。
 
@@ -31,31 +31,30 @@ node scripts/performance.mjs  # Node.js 24+，当前算法的本机微基准
 
 - `src/manager/` — 管理页（React SPA），扩展的主界面；本身是一个 tab，通过单例逻辑（`src/lib/singleton.ts`）保证按作用域只开一个。
 - `src/settings/` — 设置页（独立 React 入口），经扩展「选项」打开，改动即时保存生效。
-- `src/background.ts` — MV3 service worker，扩展的命令入口：图标点击/快捷键 → 管理页单例，地址栏关键字 → 搜索自有数据。**SW 随时休眠，不得持有内存状态**——每次唤醒都从 storage 重读。产物固定名 `background.js`（manifest 引用，不可加 hash）。
+- `src/background.ts` — MV3 service worker，扩展的命令入口：图标点击/快捷键 → 管理页单例，地址栏关键字 → 搜索自有数据。**SW 随时休眠，不得依赖内存跨唤醒保存状态**。每次从 storage 重读所需数据，地址栏输入序号仅用于忽略过期结果。产物固定名 `background.js`（manifest 引用，不可加 hash）。
 
-`src/lib/urls.ts` 收口扩展自身的全部页面 URL：管理页路径 `MANAGER_PATH`，以及自有页面前缀判定 `ownPagePrefix()`（隐身与关闭窗口判定共用）。`vite.config.ts` 直接 import 它——改页面路径只改这一处。
+`src/lib/urls.ts` 定义管理页 URL 和自有页面判定：管理页路径 `MANAGER_PATH`，以及自有页面前缀判定 `ownPagePrefix()`（隐身与关闭窗口判定共用）。`vite.config.ts` 直接 import 它——设置页路径另由构建入口和 `public/manifest.json` 的 `options_ui.page` 指定，修改时须同步。
 
 **版本号单一来源**：只写在 `package.json` 的 `version`。`public/manifest.json` 不含 `version` 字段，由 `vite.config.ts` 的 `manifestVersion` 插件构建期注入 `dist/manifest.json`——因此 `public/` 不是可加载的扩展目录，只有 `dist/` 是。git tag 不是来源而是断言：Release 流水线校验 tag 与 `package.json` 版本相等，不等即失败。发布流程见 [README 的持续集成与发布](README.md#持续集成与发布)，设计见 [docs/specs/2026-08-17-release-automation.md](docs/specs/2026-08-17-release-automation.md)。
 
 **分层约定**：
 
-- `src/lib/` — 纯函数领域逻辑（storage 数据模型与操作、URL 归一化、去重、分组、折叠、DnD 计算、关闭动效），不碰 React；数据模型（`ReadLaterItem` / `SavedSession` / `Settings`）定义在 `src/lib/storage.ts`。
+- `src/lib/` — 领域逻辑与浏览器操作（storage 数据模型与操作、URL 归一化、去重、分组、折叠、DnD 计算、关闭动效），不碰 React；数据模型（`ReadLaterItem` / `SavedSession` / `Settings`）定义在 `src/lib/storage.ts`。
   持久化读改写经 `updateKey` 的同源 Web Locks 按 key 串行，页面和 SW 共用，锁内重读 storage 最新值；不要基于渲染快照整体写回。`useStorageState` 在写入成功或 onChanged 后更新界面。后台用 `lib/tabs.ts` / `lib/url.ts` 的轻量函数，避免导入带完整域名后缀库的 `lib/grouping.ts`。
 - `src/hooks/` — 把 `chrome.storage` / `chrome.tabs` 事件桥接为 React state（`useStorageState`、`useTabs`、`useTheme`）。
 - `src/components/` — 管理页 UI 组件，逐组件配套 `.test.tsx`；少数通用组件（如 `CopyrightFooter`）由设置页共用。
-- `src/i18n/` — 自研轻量 i18n（zh_CN / en JSON + resolve），manifest 层文案在 `public/_locales/`。
+- `src/i18n/` — 自研轻量 i18n（zh_CN / en / ru / ko / ja / fr，页面与地址栏共用字典），manifest 层文案在 `public/_locales/`。
 
-**测试基建**（`src/test/`）：`chrome-mock.ts` 提供完整 `chrome.*` mock（storage、events），`setup.ts` 在模块级安装并于每个用例前重置；`navigator.language` 钉死为 `zh-CN`（App 级测试断言中文文案）；`factories.ts` 造测试数据。逻辑调试优先走 Vitest，浏览器只用于验收真实 `chrome.*` 行为。
+**测试基建**（`src/test/`）：`chrome-mock.ts` 提供测试用 `chrome.*` mock（storage、events），`setup.ts` 在模块级安装并于每个用例前重置；`navigator.language` 钉死为 `zh-CN`（App 级测试断言中文文案）；`factories.ts` 造测试数据。逻辑调试优先走 Vitest，浏览器只用于验收真实 `chrome.*` 行为。
 
 ## 开发范式：SDD + TDD
 
-写或改任何代码前，遵循 agent 编码行为规则（think-before-coding、simplicity-first、surgical-changes、goal-driven execution、root-cause reasoning）——见 `engineering-guidelines` skill。
+写或改任何代码前，遵循 agent 编码行为规则（think-before-coding、simplicity-first、surgical-changes、goal-driven execution、root-cause reasoning），并遵循当前会话的工程指令。
 
 ### Specification-Driven Development (SDD)
 
 1. 先写或更新相关 spec（约定文档在 `docs/`；功能/设计 spec 在 `docs/specs/`）。
-2. spec 评审通过后，
-3. 对照 spec 实现。
+2. spec 评审通过后，对照 spec 实现。
 
 ### Test-Driven Development (TDD)
 
@@ -121,16 +120,16 @@ tabstation/
 ├── CONTEXT.md           # 领域词汇表（ubiquitous language）——写 spec/代码前先读
 ├── ROADMAP.md           # 未完成方向、观察项与验证边界
 ├── Makefile             # build / package / dev / test / lint / check 等任务入口
-├── .github/workflows/   # CI（push/PR 跑 make check）与 Release（tag → zip + GitHub Release）
-├── public/              # manifest.json、_locales/、icons/（原样拷入 dist/）
+├── .github/workflows/   # CI（main 推送及面向 main 的 PR 跑 make check 和 make build）与 Release（tag → zip + GitHub Release）
+├── public/              # manifest.json、_locales/、icons/（构建时为 manifest 注入版本号）
 ├── src/
 │   ├── background.ts    # MV3 service worker（管理页单例与地址栏搜索入口）
 │   ├── manager/         # 管理页 React 入口
 │   ├── settings/        # 设置页 React 入口
 │   ├── components/      # 管理页 UI 组件
 │   ├── hooks/           # chrome.* ↔ React state 桥接
-│   ├── lib/             # 纯函数领域逻辑与数据模型
-│   ├── i18n/            # 页面层 i18n（zh_CN / en）
+│   ├── lib/             # 领域逻辑、数据模型与浏览器操作
+│   ├── i18n/            # 页面与地址栏共用的多语言资源
 │   ├── styles/          # 设计 token
 │   └── test/            # chrome mock、setup、测试工厂
 ├── scripts/             # 算法性能测量脚本

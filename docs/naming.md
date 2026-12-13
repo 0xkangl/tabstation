@@ -22,7 +22,7 @@
 | `_locales/zh_CN/messages.json` | `Tab Station` | **品牌名保持英文不译**，中文名仅用于 description 与对外文案 |
 | `manifest.action.default_title` | `Tab Station` | |
 | repo / 包名 / 目录名 | `tabstation` | 全小写，无连字符 |
-| 域名 | `tabstation.*` | 具体后缀见 §6 待确认 |
+| 域名 | `tabstation.*` | 当前官网为 [tabstation.omnikit.run](https://tabstation.omnikit.run) |
 | 代码内标识符 | `tabstation` | 全小写 |
 
 **禁止写法**：`TabStation`（驼峰）、`Tab-Station`、`tab station`（正式场合小写）、`标签站`、`标签调度站`。
@@ -67,7 +67,7 @@
 
 ## 6. 待确认事项
 
-- [x] 域名可用性（2026-08-15 whois 查证）：`tabstation.com` **已被注册**；`tabstation.io` **可注册**（建议尽快落袋）；`tabstation.app` whois 受限未确认
+- [x] 官网域名见 §2。2026-08-15 的 whois 查询记录仅供历史参考，当时 `tabstation.com` 已注册，`tabstation.io` 可注册，`tabstation.app` 因查询受限未确认。
 - [ ] USPTO / 中国商标局 "TAB STATION" 商标检索（搜索引擎结果**不能**替代商标检索）
 
 ## 7. 落选候选与查重记录（2026-08-15）

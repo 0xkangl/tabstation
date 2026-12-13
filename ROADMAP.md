@@ -13,9 +13,9 @@
 
 - **关闭操作撤销栈**：一键去重 / 关闭窗口误操作后可撤销。目前去重支持悬停预览，去重与关闭窗口均点击直接执行，尚无撤销栈。（Q8；当前行为以代码为准）
 - **Chrome Tab Group 支持**：展示组名/颜色、移动不脱组、会话保存并还原分组；需新增 `tabGroups` 权限。（Q4）
-- **AI 批量操作（观察项，不排期）**：文本入口的低频批量指令（如语义分组会话）。前置条件：Chrome 内置本地模型（Gemini Nano / Prompt API）成熟到无需外发 URL/标题，不破坏纯本地零网络请求的隐私叙事；接云端 API 的形态直接否决。语音形态已否决，见设计规格非目标章节。（来源：2026-08-15 AI/语音价值分析）
+- **AI 批量操作（观察项，不排期）**：文本入口的低频批量指令（如语义分组会话）。前置条件：Chrome 内置本地模型（Gemini Nano / Prompt API）成熟到无需外发 URL/标题，确保 AI 处理完全在本机完成；接云端 API 的形态直接否决。语音形态已否决，见设计规格非目标章节。（来源：2026-08-15 AI/语音价值分析）
 
 ## 发布与验收
 
-- **Chrome 应用商店发布**：GitHub Release 打包流水线已具备；商店条目创建、extension ID 配置及后续自动上传尚未接入。分期见[发布自动化设计](docs/specs/2026-08-17-release-automation.md)，现有分发方式见 [README](README.md#安装体验)。
+- **Chrome 网上应用店自动发布**：现有流水线只将 zip 上传至 GitHub Release，尚未接入商店上传与提交审核。现有安装入口见 [README](README.md#安装体验)，自动化分期见[发布设计](docs/specs/2026-08-17-release-automation.md)。
 - **真实 Chrome 验收（待验证）**：跨页面与 service worker 的 Web Locks 协调、窗口全屏与拖拽、滚动移动菜单的视觉行为仍需真实扩展环境验收。Vitest/jsdom、Chrome mock 与生产构建不能替代这部分验证，详见[逻辑性能优化的验证边界](docs/specs/2026-11-14-logic-performance.md#验证边界与后续方向)。
