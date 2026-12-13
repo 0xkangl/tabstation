@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- 标签成 T：暖橙底 + 奶油白标签，各尺寸共用同一几何。 -->
-  <rect width="128" height="128" rx="28" fill="#ED693C"/>
-  <g fill="#FFF7E8">
-  <rect x="24" y="30" width="22" height="28" rx="6"/>
-  <rect x="53" y="30" width="22" height="68" rx="6"/>
-  <rect x="82" y="30" width="22" height="28" rx="6"/>
-  </g>
-</svg>

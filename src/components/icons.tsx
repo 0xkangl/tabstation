@@ -1,8 +1,6 @@
 import type { ReactElement } from 'react';
 
 // 全套 monoline 图标：1.7px 描边、currentColor
-// 20 视窗族取自 design/tab-station-design-system.html「图标」区块，
-// 其余 24 视窗路径取自设计稿 ICONS（refs/design/tab-station-home.html / tab-station-settings.html）
 
 export type IconName =
   | 'logo'
@@ -23,7 +21,7 @@ export type IconName =
   | 'sparkle'
   | 'check';
 
-// 20 视窗图标族：路径逐字取自 design/tab-station-design-system.html「图标」区块
+// 20 × 20 视窗的图标
 const STROKE_PATHS_20: Partial<Record<IconName, ReactElement>> = {
   // 窗口模式：窗口框 + 工具条线 + 标签分隔
   win: (
@@ -107,7 +105,7 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   if (name === 'logo') {
     return (
       <svg width={size} height={size} viewBox="0 0 128 128" fill="currentColor" aria-hidden="true">
-        {/* 标签成 T：各尺寸共用同一几何，见 design/brand-spec.md。 */}
+        {/* 标签成 T：各尺寸共用同一几何，见 docs/specs/2026-11-14-brand-logo.md。 */}
         <rect x="24" y="30" width="22" height="28" rx="6" />
         <rect x="53" y="30" width="22" height="68" rx="6" />
         <rect x="82" y="30" width="22" height="28" rx="6" />

@@ -2,7 +2,7 @@
 
 整理日期：2026-11-14。用于后续重新制作 Tab Station 商店素材。以下是根据本次需求和制作过程整理的可复用任务提示词；不是图片或视频模型调用日志。本次宣传图使用现有 SVG 标识与 HTML 排版渲染，功能视频使用真实扩展操作画面。
 
-规格以 [上架资料第 8 节](../docs/chrome-web-store-listing.md#8-官方图片与宣传视频要求-graphic-assets-and-promotional-video) 为准，品牌以 [品牌规格](../design/brand-spec.md) 和 [命名约定](../docs/naming.md) 为准。产品功能、文案和配色应在每次制作时重新核实当前代码，不照搬旧版本画面。
+规格以 [上架资料第 8 节](../docs/chrome-web-store-listing.md#8-官方图片与宣传视频要求-graphic-assets-and-promotional-video) 为准，品牌以 [Logo 规格](../docs/specs/2026-11-14-brand-logo.md) 和 [命名约定](../docs/naming.md) 为准。产品功能、文案和配色应在每次制作时重新核实当前代码，不照搬旧版本画面。
 
 ## 1. 一次完成全部素材
 
@@ -11,7 +11,7 @@
 ```text
 请按 docs/chrome-web-store-listing.md 第 8 节，为当前版本的 Tab Station 制作完整的 Chrome 网上应用店素材，并保存到 chrome-web-store/。
 
-先读取仓库 AGENTS.md、CONTEXT.md、docs/naming.md、design/brand-spec.md 和上架资料，核实当前版本、真实界面、功能文案及已有品牌资源。保留无关改动，不修改产品功能来配合拍摄。
+先读取仓库 AGENTS.md、CONTEXT.md、docs/naming.md、docs/specs/2026-11-14-brand-logo.md 和上架资料，核实当前版本、真实界面、功能文案及已有品牌资源。保留无关改动，不修改产品功能来配合拍摄。
 
 交付内容：
 1. 简体中文功能截图 5 张、英文功能截图 5 张，全部为 1280×800 PNG。
@@ -57,7 +57,7 @@
 ```text
 为 Tab Station 制作 Chrome 网上应用店英文小宣传图，输出 440×280 PNG，并保留可编辑的排版源文件。
 
-先读取 design/brand-spec.md，直接复用 design/assets/logo/tab-station-mark.svg，保持三个圆角标签构成 T 的几何、比例与品牌色，不旋转、拉伸、加描边或改造 Logo。
+先读取 docs/specs/2026-11-14-brand-logo.md，直接复用 chrome-web-store/promo/small-promo-en.html 内嵌的 SVG 标识，保持三个圆角标签构成 T 的几何、比例与品牌色，不旋转、拉伸、加描边或改造 Logo。
 
 画面铺满，采用可可棕背景、暖橙重点色、奶油白文字。左上方放品牌标识和 Tab Station 字标；左侧安排简短主文案，右侧用少量抽象标签卡片表达有序整理。缩小到一半仍能辨认品牌与主文案，不用实际界面截图铺满宣传图。
 
@@ -77,7 +77,7 @@ Find. Arrange. Resume.
 ```text
 为 Tab Station 制作 Chrome 网上应用店英文横幅宣传图，输出 1400×560 PNG，并保留可编辑的排版源文件。请为横幅单独排版，不把 440×280 小宣传图直接拉伸或裁切。
 
-先读取 design/brand-spec.md，直接复用既有“标签成 T”SVG 标识，保持 Logo 几何、比例、颜色及清空区。
+先读取 docs/specs/2026-11-14-brand-logo.md，直接复用 chrome-web-store/promo/marquee-promo-en.html 内嵌的“标签成 T”SVG 标识，保持 Logo 几何、比例、颜色及清空区。
 
 沿用可可棕背景、暖橙重点色、奶油白文字。左侧为品牌、两行大标题、简短说明及三个功能标签；右侧用抽象的浏览器标签卡片阵列表达整理与编组，图形不冒充产品界面。保持充足的阅读空间与文字对比度。
 

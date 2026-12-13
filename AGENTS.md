@@ -134,7 +134,6 @@ tabstation/
 │   ├── styles/          # 设计 token
 │   └── test/            # chrome mock、setup、测试工厂
 ├── scripts/             # 算法性能测量脚本
-├── design/              # 品牌与设计交付物（logo 等）
 ├── screenshots/         # README 用截图
 └── docs/
     ├── naming.md        # 产品命名约定（normative）——名称 `Tab Station`、写法规范、判据

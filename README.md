@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/assets/logo/tab-station-logo-horizontal.svg" alt="Tab Station" width="320">
+  <img src="public/icons/128.png" alt="Tab Station" width="96">
 </p>
 
 # Tab Station — 标签工作站
@@ -148,8 +148,7 @@ tabstation/
 │   ├── i18n/             # 页面层多语言支持
 │   ├── styles/           # 设计 token 与样式
 │   └── test/             # chrome mock 与测试工具
-├── docs/                 # 约定文档、设计规格与实施计划
-└── design/               # 品牌与设计交付物
+└── docs/                 # 约定文档、设计规格与实施计划
 ```
 
 分层约定：
