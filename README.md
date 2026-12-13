@@ -32,7 +32,7 @@ Tab Station 是一个 Chrome Manifest V3 扩展，把所有窗口中的真实标
 
 ### 方式二：从源码构建
 
-1. 安装 [Node.js](https://nodejs.org/) 24（与 CI 一致），并按 `package.json` 的 `packageManager` 字段使用 pnpm（当前为 `pnpm@11.3.0`）。
+1. 安装 [Node.js](https://nodejs.org/) 26 LTS（与 CI 一致），并按 `package.json` 的 `packageManager` 字段使用 pnpm（当前为 `pnpm@12.29.0`）。
 2. 在仓库根目录安装依赖并构建：
 
    ```bash
@@ -54,7 +54,7 @@ Tab Station 是一个 Chrome Manifest V3 扩展，把所有窗口中的真实标
 
 项目使用 React 19、TypeScript、Vite 和 Vitest。扩展没有传统 dev server 或 HMR；`pnpm dev` 运行的是产物型 watch 构建，输出到 `dist/`。
 
-类型检查使用 TypeScript 7（`@typescript/native` 别名提供 `tsc`），ESLint 通过 `typescript` 别名使用 TS 6 API，遵循 [TypeScript 官方并行安装方案](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)。
+类型检查使用 TypeScript 7（`typescript7` 别名提供 `tsc`），ESLint 通过 `typescript` 别名使用 TS 6 API，遵循 [TypeScript 官方并行安装方案](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)。
 
 ```bash
 make install     # pnpm install
@@ -88,7 +88,7 @@ make check       # fmt-check + lint + typecheck + test
 | `ci.yml` | push 到 `main`、针对 `main` 的 PR | `make check` + `make build` |
 | `release.yml` | 推送 `v*` 形式的 tag | 校验版本 → `make check` → `make package` → 创建 GitHub Release 并上传 zip |
 
-本地复现 CI 时使用 Node.js 24，先执行 `pnpm install --frozen-lockfile`，再运行 `make check` 和 `make build`。
+本地复现 CI 时使用 Node.js 26，先执行 `pnpm install --frozen-lockfile`，再运行 `make check` 和 `make build`。
 
 ### 版本号的唯一来源
 

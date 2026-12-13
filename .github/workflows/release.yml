@@ -13,7 +13,7 @@ jobs:
     name: Package & Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # tag 不是版本来源，只是断言：与 package.json 不一致就中止
       - name: Verify tag matches package.json version
@@ -27,11 +27,11 @@ jobs:
           fi
           echo "version=${pkg_version}" >> "$GITHUB_OUTPUT"
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
