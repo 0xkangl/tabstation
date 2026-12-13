@@ -44,7 +44,6 @@
   "readLater.newWindow": "새 창에서 열고 목록에서 삭제",
   "readLater.delete": "목록에서 삭제",
   "sessions.restore": "새 창으로 복원 (저장된 창 유지)",
-  "sessions.restoreShort": "복원",
   "sessions.rename": "이름 변경",
   "sessions.delete": "저장된 창 삭제",
   "sessions.openTab": "열기",

@@ -44,7 +44,6 @@
   "readLater.newWindow": "Открыть в новом окне и удалить из списка",
   "readLater.delete": "Удалить из списка",
   "sessions.restore": "Восстановить в новом окне (сохранённое окно останется)",
-  "sessions.restoreShort": "Восстановить",
   "sessions.rename": "Переименовать",
   "sessions.delete": "Удалить сохранённое окно",
   "sessions.openTab": "Открыть",

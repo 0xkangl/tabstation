@@ -44,7 +44,6 @@
   "readLater.newWindow": "Open in new window (and remove from list)",
   "readLater.delete": "Remove from list",
   "sessions.restore": "Restore to new window (saved window kept)",
-  "sessions.restoreShort": "Restore",
   "sessions.rename": "Rename",
   "sessions.delete": "Delete saved window",
   "sessions.openTab": "Open",

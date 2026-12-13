@@ -44,7 +44,6 @@
   "readLater.newWindow": "Ouvrir dans une nouvelle fenêtre et retirer de la liste",
   "readLater.delete": "Retirer de la liste",
   "sessions.restore": "Restaurer dans une nouvelle fenêtre (la fenêtre enregistrée est conservée)",
-  "sessions.restoreShort": "Restaurer",
   "sessions.rename": "Renommer",
   "sessions.delete": "Supprimer la fenêtre enregistrée",
   "sessions.openTab": "Ouvrir",

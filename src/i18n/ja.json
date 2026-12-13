@@ -44,7 +44,6 @@
   "readLater.newWindow": "新しいウィンドウで開き、リストから削除",
   "readLater.delete": "リストから削除",
   "sessions.restore": "新しいウィンドウに復元（保存したウィンドウは残ります）",
-  "sessions.restoreShort": "復元",
   "sessions.rename": "名前を変更",
   "sessions.delete": "保存したウィンドウを削除",
   "sessions.openTab": "開く",

@@ -44,7 +44,6 @@
   "readLater.newWindow": "新窗口打开（并从清单移除）",
   "readLater.delete": "从清单删除",
   "sessions.restore": "恢复到新窗口（保留已保存窗口）",
-  "sessions.restoreShort": "恢复",
   "sessions.rename": "重命名",
   "sessions.delete": "删除已保存窗口",
   "sessions.openTab": "单独打开",
