@@ -1,7 +1,7 @@
 {
   "name": "tabstation",
   "private": true,
-  "version": "0.4.0",
+  "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
