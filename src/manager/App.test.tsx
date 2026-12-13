@@ -123,6 +123,33 @@ describe('App', () => {
     expect(screen.getByText('B1')).toBeInTheDocument();
   });
 
+  it('跨模式保留搜索，同域标签按窗口和 index 排列，仅窗口模式置顶当前窗口', async () => {
+    seedTwoWindows();
+    getChromeMock().chromeMock.tabs.query.mockResolvedValue([
+      makeTab({ id: 1, windowId: 2, index: 0, title: 'Hit C', url: 'https://a.com/c' }),
+      makeTab({ id: 2, windowId: 1, index: 1, title: 'Hit B', url: 'https://a.com/b' }),
+      makeTab({ id: 3, windowId: 1, index: 0, title: 'Hit A', url: 'https://a.com/a' }),
+      makeTab({ id: 4, windowId: 2, index: 1, title: 'Other', url: 'https://a.com/d' }),
+    ]);
+    render(<App />);
+    await screen.findByText('Other');
+    const search = screen.getByRole('searchbox');
+    const titles = () => screen.getAllByText(/^Hit [ABC]$/).map((el) => el.textContent);
+
+    await userEvent.type(search, 'hit');
+    expect(titles()).toEqual(['Hit A', 'Hit B', 'Hit C']);
+    expect(screen.queryByText('Other')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '窗口模式' }));
+    expect(search).toHaveValue('hit');
+    expect(titles()).toEqual(['Hit C', 'Hit A', 'Hit B']);
+    expect(screen.queryByText('Other')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '全部模式' }));
+    expect(titles()).toEqual(['Hit A', 'Hit B', 'Hit C']);
+    expect(screen.queryByText('Other')).not.toBeInTheDocument();
+  });
+
   it('窗口模式：搜索隐藏空窗口，去重统计仍按全浏览器计算', async () => {
     const { chromeMock } = getChromeMock();
     chromeMock.tabs.query.mockResolvedValue([

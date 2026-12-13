@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { DndContext } from '@dnd-kit/core';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
+import type { DuplicateGroup } from '../lib/dedupe';
 import { makeTab } from '../test/factories';
 import DomainGroupList from './DomainGroupList';
 
@@ -19,7 +20,7 @@ function renderList(over: Partial<React.ComponentProps<typeof DomainGroupList>> 
   const props = {
     tabs,
     now: Date.now(),
-    dupCountByTabId: new Map<number, number>(),
+    dupGroupByTabId: new Map<number, DuplicateGroup>(),
     previewByTabId: new Map<number, 'keep' | 'close'>(),
     dedupePreview: false,
     visibleLimit: 8 as const,

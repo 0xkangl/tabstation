@@ -41,17 +41,13 @@ export interface DedupePlan {
 export function planDedupe(groups: DuplicateGroup[]): DedupePlan {
   const keepIds: number[] = [];
   const closeIds: number[] = [];
-  for (const group of groups) {
-    const pinned = group.tabs.filter((t) => t.pinned);
-    if (pinned.length > 0) {
-      keepIds.push(...pinned.map((t) => t.id));
-      closeIds.push(...group.tabs.filter((t) => !t.pinned).map((t) => t.id));
-    } else {
-      const newest = group.tabs.reduce((a, b) =>
-        (b.lastAccessed ?? -1) > (a.lastAccessed ?? -1) ? b : a,
-      );
-      keepIds.push(newest.id);
-      closeIds.push(...group.tabs.filter((t) => t !== newest).map((t) => t.id));
+  for (const { tabs } of groups) {
+    const newest = tabs.some((tab) => tab.pinned)
+      ? undefined
+      : tabs.reduce((a, b) => ((b.lastAccessed ?? -1) > (a.lastAccessed ?? -1) ? b : a));
+    for (const tab of tabs) {
+      if (tab.pinned || tab === newest) keepIds.push(tab.id);
+      else closeIds.push(tab.id);
     }
   }
   return { keepIds, closeIds };

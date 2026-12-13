@@ -1,7 +1,7 @@
 import TooltipButton from './TooltipButton';
 import { useRef } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import type { TabWithId } from '../lib/dedupe';
+import type { DuplicateGroup, TabWithId } from '../lib/dedupe';
 import { useT } from '../i18n';
 import { hostnameOf } from '../lib/grouping';
 import { foldTabs } from '../lib/fold';
@@ -17,7 +17,7 @@ export interface WindowSectionProps {
   tabs: TabWithId[];
   isCurrent: boolean;
   draggable: boolean;
-  dupCountByTabId: Map<number, number>;
+  dupGroupByTabId: ReadonlyMap<number, DuplicateGroup>;
   previewByTabId: Map<number, 'keep' | 'close'>;
   dedupePreview: boolean;
   visibleLimit: Settings['visibleTabs'];
@@ -71,7 +71,7 @@ export default function WindowSection(props: WindowSectionProps) {
     ? { shown: shownTabs, hiddenCount: 0, expanded: false }
     : // 重复组成员豁免折叠，否则徽标与同组高亮会被藏进折叠区（spec 2026-08-17-dup-fold-exemption）
       foldTabs(tabs, visibleLimit, expandedKeys.has(foldKey), (tab) =>
-        props.dupCountByTabId.has(tab.id),
+        props.dupGroupByTabId.has(tab.id),
       );
 
   return (
@@ -122,7 +122,7 @@ export default function WindowSection(props: WindowSectionProps) {
               key={tab.id}
               tab={tab}
               subUrl
-              dupCount={props.dupCountByTabId.get(tab.id)}
+              dupCount={props.dupGroupByTabId.get(tab.id)?.tabs.length}
               dupPreview={previewByTabId.get(tab.id)}
               draggable={draggable}
               now={props.now}

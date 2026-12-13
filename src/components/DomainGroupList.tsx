@@ -1,6 +1,6 @@
 import TooltipButton from './TooltipButton';
 import { useMemo } from 'react';
-import type { TabWithId } from '../lib/dedupe';
+import type { DuplicateGroup, TabWithId } from '../lib/dedupe';
 import { useT } from '../i18n';
 import { groupByDomain } from '../lib/grouping';
 import { foldTabs } from '../lib/fold';
@@ -19,7 +19,7 @@ export interface DomainActionHandlers {
 export interface DomainGroupListProps extends DomainActionHandlers {
   tabs: TabWithId[];
   now: number;
-  dupCountByTabId: Map<number, number>;
+  dupGroupByTabId: ReadonlyMap<number, DuplicateGroup>;
   previewByTabId: Map<number, 'keep' | 'close'>;
   dedupePreview: boolean;
   visibleLimit: Settings['visibleTabs'];
@@ -105,7 +105,7 @@ export default function DomainGroupList(props: DomainGroupListProps) {
         key={tab.id}
         tab={tab}
         now={props.now}
-        dupCount={props.dupCountByTabId.get(tab.id)}
+        dupCount={props.dupGroupByTabId.get(tab.id)?.tabs.length}
         dupPreview={previewByTabId.get(tab.id)}
         draggable={false}
         subUrl
@@ -142,7 +142,7 @@ export default function DomainGroupList(props: DomainGroupListProps) {
           ? { shown: g.tabs, hiddenCount: 0, expanded: false }
           : // 重复组成员豁免折叠（spec 2026-08-17-dup-fold-exemption）
             foldTabs(g.tabs, visibleLimit, expandedKeys.has(foldKey), (tab) =>
-              props.dupCountByTabId.has(tab.id),
+              props.dupGroupByTabId.has(tab.id),
             );
         const host = g.key.startsWith('#') ? g.key.slice(1) : g.key;
         return (

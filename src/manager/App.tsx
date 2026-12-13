@@ -27,9 +27,15 @@ import { closeTabsWithEffect } from '../lib/effects/batch';
 import { animateElementOut, undoAnimateElementOut, EXIT_MS } from '../lib/effects/exit';
 import { playCloseSound } from '../lib/effects/sound';
 import { shootConfetti } from '../lib/effects/confetti';
-import { findDuplicateGroups, planDedupe, type TabWithId } from '../lib/dedupe';
+import {
+  findDuplicateGroups,
+  planDedupe,
+  type DuplicateGroup,
+  type TabWithId,
+} from '../lib/dedupe';
 import { cardDropCollision, dragEndToMove, type DragTabData } from '../lib/dnd';
 import { domainGroupKey, hostnameOf, sortWindowsCurrentFirst, visibleTabs } from '../lib/grouping';
+import { tabMatchesSearch } from '../lib/tabs';
 import { ownPagePrefix } from '../lib/urls';
 import { createWindowBySetting } from '../lib/open-window';
 import { restoreSession } from '../lib/restore-session';
@@ -52,9 +58,6 @@ import {
 
 // 移动菜单里的窗口标题截断（设计稿 move-menu）
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + '…' : s);
-const tabMatchesSearch = (tab: { title?: string; url?: string }, query: string) =>
-  (tab.title?.toLowerCase().includes(query) ?? false) ||
-  (tab.url?.toLowerCase().includes(query) ?? false);
 const sessionMatchesSearch = (session: SavedSession, query: string) =>
   session.name.toLowerCase().includes(query) ||
   session.tabs.some((tab) => tabMatchesSearch(tab, query));
@@ -145,11 +148,6 @@ function AppInner({ settings }: { settings: Settings }) {
   // 隐身范围 = 本扩展全部页面（管理页 + 设置页），前缀过滤（spec §3.2）
   const extBase = ownPagePrefix();
   const visible = useMemo(() => visibleTabs(tabs, extBase), [tabs, extBase]);
-  const searchVisible = useMemo(
-    () =>
-      normalizedSearch ? visible.filter((tab) => tabMatchesSearch(tab, normalizedSearch)) : visible,
-    [visible, normalizedSearch],
-  );
   // 按窗口分桶算一次：窗口区块、关闭窗口、移动目标都要「某窗口的可见 tab」，
   // 各自 filter 一遍就是 O(窗口数 × tab 数)
   const visibleByWindowId = useMemo(() => {
@@ -164,10 +162,10 @@ function AppInner({ settings }: { settings: Settings }) {
   const tabsOfWindow = (windowId: number | undefined): TabWithId[] =>
     windowId === undefined ? [] : (visibleByWindowId.get(windowId) ?? []);
   const dupGroups = useMemo(() => findDuplicateGroups(visible, extBase), [visible, extBase]);
-  const dupCountByTabId = useMemo(() => {
-    const m = new Map<number, number>();
-    for (const g of dupGroups) for (const tab of g.tabs) m.set(tab.id, g.tabs.length);
-    return m;
+  const dupGroupByTabId = useMemo(() => {
+    const groups = new Map<number, DuplicateGroup>();
+    for (const group of dupGroups) for (const tab of group.tabs) groups.set(tab.id, group);
+    return groups;
   }, [dupGroups]);
 
   // 一键去重（spec §5.4）：hover 常驻预览，点击无确认直接执行
@@ -177,18 +175,14 @@ function AppInner({ settings }: { settings: Settings }) {
   const [hoverDupTabId, setHoverDupTabId] = useState<number | null>(null);
   const previewByTabId = useMemo(() => {
     const m = new Map<number, 'keep' | 'close'>();
-    const markPlan = (memberIds?: Set<number>) => {
-      for (const id of dedupePlan.closeIds) if (!memberIds || memberIds.has(id)) m.set(id, 'close');
-      for (const id of dedupePlan.keepIds) if (!memberIds || memberIds.has(id)) m.set(id, 'keep');
-    };
-    if (dedupePreview) {
-      markPlan();
-    } else if (hoverDupTabId !== null) {
-      const group = dupGroups.find((g) => g.tabs.some((x) => x.id === hoverDupTabId));
-      if (group) markPlan(new Set(group.tabs.map((x) => x.id)));
+    const group = hoverDupTabId === null ? undefined : dupGroupByTabId.get(hoverDupTabId);
+    const plan = dedupePreview ? dedupePlan : group && planDedupe([group]);
+    if (plan) {
+      for (const id of plan.closeIds) m.set(id, 'close');
+      for (const id of plan.keepIds) m.set(id, 'keep');
     }
     return m;
-  }, [dedupePreview, hoverDupTabId, dedupePlan, dupGroups]);
+  }, [dedupePreview, hoverDupTabId, dedupePlan, dupGroupByTabId]);
 
   // 轻量 toast：2.5s 后自动清空；重复调用先清掉上一个定时器
   const [toast, setToast] = useState<string | null>(null);
@@ -209,25 +203,24 @@ function AppInner({ settings }: { settings: Settings }) {
   };
   const reportFailure = () => showToast(t('toast.operationFailed'));
 
-  const runDedupe = () => {
-    setDedupePreview(false);
-    const n = dedupePlan.closeIds.length;
-    if (n === 0) return;
+  const closeDuplicates = (ids: number[]) => {
+    if (!ids.length) return;
     void closeTabsWithEffect(
-      dedupePlan.closeIds.map((id) => ({ tabId: id, el: rowEls.current.get(id) ?? null })),
-    ).then(() => showToast(t('toast.dedupeDone', { n })));
+      ids.map((id) => ({ tabId: id, el: rowEls.current.get(id) ?? null })),
+    ).then(() => showToast(t('toast.dedupeDone', { n: ids.length })));
   };
 
-  // 行内徽标仅处理当前重复组；搜索隐藏的成员仍参与去重。
+  const runDedupe = () => {
+    setDedupePreview(false);
+    closeDuplicates(dedupePlan.closeIds);
+  };
+
+  // 搜索隐藏的成员仍参与本组去重。
   const runGroupDedupe = (tab: TabWithId) => {
-    const group = dupGroups.find((g) => g.tabs.some((member) => member.id === tab.id));
+    const group = dupGroupByTabId.get(tab.id);
     if (!group) return;
-    const { closeIds } = planDedupe([group]);
-    if (closeIds.length === 0) return;
     setHoverDupTabId(null);
-    void closeTabsWithEffect(
-      closeIds.map((id) => ({ tabId: id, el: rowEls.current.get(id) ?? null })),
-    ).then(() => showToast(t('toast.dedupeDone', { n: closeIds.length })));
+    closeDuplicates(planDedupe([group]).closeIds);
   };
 
   const registerRow = (tabId: number, el: HTMLElement | null) => {
@@ -342,57 +335,48 @@ function AppInner({ settings }: { settings: Settings }) {
   const [sessions, setSessions] = useStorageState<SavedSession[]>('sessions', []);
   const searchSessions = useMemo(
     () =>
-      normalizedSearch
+      mode === 'sessions' && normalizedSearch
         ? sessions.filter((session) => sessionMatchesSearch(session, normalizedSearch))
         : sessions,
-    [sessions, normalizedSearch],
+    [mode, sessions, normalizedSearch],
   );
 
   // 窗口序号按 getAll 顺序固定，不受置顶排序、也不受空窗口过滤影响
   const numberByWindowId = useMemo(() => new Map(windows.map((w, i) => [w.id, i + 1])), [windows]);
-  const sortedWindows = useMemo(
-    () => sortWindowsCurrentFirst(windows, currentWindowId),
-    [windows, currentWindowId],
-  );
-  // 管理页隐身后可能一个可见 tab 都不剩（如管理页独占一个窗口），这类窗口不渲染
-  const windowsWithTabs = useMemo(
-    () =>
-      sortedWindows
-        .map((w) => ({
-          window: w,
-          tabs: [...(w.id === undefined ? [] : (visibleByWindowId.get(w.id) ?? []))].sort(
-            (a, b) => a.index - b.index,
-          ),
-        }))
-        .filter((entry) => entry.tabs.length > 0),
-    [sortedWindows, visibleByWindowId],
-  );
-  const searchWindowsWithTabs = useMemo(
-    () =>
-      normalizedSearch
-        ? windowsWithTabs
-            .map((entry) => ({
-              ...entry,
-              tabs: entry.tabs.filter((tab) => tabMatchesSearch(tab, normalizedSearch)),
-            }))
-            .filter((entry) => entry.tabs.length > 0)
-        : windowsWithTabs,
-    [windowsWithTabs, normalizedSearch],
-  );
+  // 每个窗口只排一次。全部模式沿用 getAll 顺序，窗口模式才置顶当前窗口。
+  const windowsWithTabs = useMemo(() => {
+    const entries = [];
+    for (const win of windows) {
+      if (win.id === undefined) continue;
+      const bucket = visibleByWindowId.get(win.id);
+      if (!bucket) continue;
+      entries.push({
+        id: win.id,
+        window: win,
+        tabs: [...bucket].sort((a, b) => a.index - b.index),
+      });
+    }
+    return entries;
+  }, [windows, visibleByWindowId]);
 
-  // 全部模式：按窗口顺序 + index 合并
-  const mergedTabs = useMemo(() => {
-    const order = new Map(windows.map((w, i) => [w.id, i]));
-    return [...visible].sort(
-      (a, b) => (order.get(a.windowId) ?? 0) - (order.get(b.windowId) ?? 0) || a.index - b.index,
-    );
-  }, [visible, windows]);
+  const searchWindowsWithTabs = useMemo(() => {
+    if (mode === 'sessions') return [];
+    const entries =
+      mode === 'window'
+        ? sortWindowsCurrentFirst(windowsWithTabs, currentWindowId)
+        : windowsWithTabs;
+    if (!normalizedSearch) return entries;
+    return entries
+      .map((entry) => ({
+        ...entry,
+        tabs: entry.tabs.filter((tab) => tabMatchesSearch(tab, normalizedSearch)),
+      }))
+      .filter((entry) => entry.tabs.length > 0);
+  }, [mode, windowsWithTabs, currentWindowId, normalizedSearch]);
+
   const searchMergedTabs = useMemo(
-    () =>
-      normalizedSearch
-        ? mergedTabs.filter((tab) => tabMatchesSearch(tab, normalizedSearch))
-        : mergedTabs,
-    [mergedTabs, normalizedSearch],
+    () => (mode === 'all' ? searchWindowsWithTabs.flatMap((entry) => entry.tabs) : []),
+    [mode, searchWindowsWithTabs],
   );
 
   // 点击即保存无弹窗（沿用旧 spec §5.5）；空快照 → toast 且不创建
@@ -472,7 +456,7 @@ function AppInner({ settings }: { settings: Settings }) {
   const handleDragStart = (e: DragStartEvent) => {
     const data = e.active.data.current as DragTabData | undefined;
     if (!data) return;
-    setDragGhost(searchMergedTabs.find((x) => x.id === data.tabId) ?? null);
+    setDragGhost(tabsOfWindow(data.windowId).find((x) => x.id === data.tabId) ?? null);
   };
 
   const handleDragEnd = (e: DragEndEvent) => {
@@ -616,15 +600,19 @@ function AppInner({ settings }: { settings: Settings }) {
     readLater: readLater.length,
   };
 
+  const noSearchResults =
+    normalizedSearch !== '' &&
+    (mode === 'sessions' ? searchSessions.length === 0 : searchWindowsWithTabs.length === 0);
   const draggable = mode === 'window' && !dedupePreview;
   // 去重预览时无成员的窗口区块整体隐藏
-  const previewWindows = dedupePreview
-    ? searchWindowsWithTabs.filter((entry) => entry.tabs.some((x) => previewByTabId.has(x.id)))
-    : searchWindowsWithTabs;
+  const previewWindows =
+    mode === 'window' && dedupePreview
+      ? searchWindowsWithTabs.filter((entry) => entry.tabs.some((x) => previewByTabId.has(x.id)))
+      : searchWindowsWithTabs;
 
   const shared = {
     now,
-    dupCountByTabId,
+    dupGroupByTabId,
     previewByTabId,
     dedupePreview,
     registerRow,
@@ -657,59 +645,44 @@ function AppInner({ settings }: { settings: Settings }) {
       <div className={`layout${readLater.length === 0 ? ' no-aside' : ''}`}>
         {/* key 随模式变化 → 重挂载重放 viewIn 过场（设计稿 view-switch） */}
         <main className="main view-switch" key={mode}>
-          {mode === 'sessions' ? (
-            normalizedSearch && searchSessions.length === 0 ? (
+          {noSearchResults ? (
+            <div className="empty-all">
+              <span className="icon">
+                <Icon name="search" size={16} />
+              </span>
+              <br />
+              {t('empty.search')}
+            </div>
+          ) : mode === 'sessions' ? (
+            <SessionSection
+              sessions={searchSessions}
+              visibleLimit={settings.visibleTabs}
+              expandedKeys={expandedKeys}
+              onToggleExpand={toggleExpand}
+              onRestore={(s) => void restoreSession(s, settings.newWindowMode).catch(reportFailure)}
+              onDelete={deleteSession}
+              onRename={handleRename}
+              onMoveTab={handleMoveTab}
+              onDeleteTab={handleDeleteTab}
+              onOpenTab={openSessionTab}
+              onOpenTabNewWindow={openSessionTabNewWindow}
+            />
+          ) : searchWindowsWithTabs.length === 0 ? (
+            <>
               <div className="empty-all">
                 <span className="icon">
-                  <Icon name="search" size={16} />
+                  <Icon name="sparkle" size={16} />
                 </span>
                 <br />
-                {t('empty.search')}
+                {t('empty.allClear')}
               </div>
-            ) : (
-              // 已保存会话：主区第三模式，win-block 同款卡片（spec §5.5 2026-08-16 修订）
-              <SessionSection
-                sessions={searchSessions}
-                visibleLimit={settings.visibleTabs}
-                expandedKeys={expandedKeys}
-                onToggleExpand={toggleExpand}
-                onRestore={(s) =>
-                  void restoreSession(s, settings.newWindowMode).catch(reportFailure)
-                }
-                onDelete={deleteSession}
-                onRename={handleRename}
-                onMoveTab={handleMoveTab}
-                onDeleteTab={handleDeleteTab}
-                onOpenTab={openSessionTab}
-                onOpenTabNewWindow={openSessionTabNewWindow}
-              />
-            )
-          ) : searchVisible.length === 0 ? (
-            normalizedSearch ? (
-              <div className="empty-all">
-                <span className="icon">
-                  <Icon name="search" size={16} />
-                </span>
-                <br />
-                {t('empty.search')}
+              <div className="empty-all-newwin">
+                <button className="new-win" onClick={newWindow}>
+                  <Icon name="winNew" size={13} />
+                  {t('newWindow')}
+                </button>
               </div>
-            ) : (
-              <>
-                <div className="empty-all">
-                  <span className="icon">
-                    <Icon name="sparkle" size={16} />
-                  </span>
-                  <br />
-                  {t('empty.allClear')}
-                </div>
-                <div className="empty-all-newwin">
-                  <button className="new-win" onClick={newWindow}>
-                    <Icon name="winNew" size={13} />
-                    {t('newWindow')}
-                  </button>
-                </div>
-              </>
-            )
+            </>
           ) : (
             <DndContext
               sensors={sensors}

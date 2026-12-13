@@ -5,3 +5,11 @@ import { hasId, type TabWithId } from './dedupe';
 export function visibleTabs(tabs: chrome.tabs.Tab[], managerUrl: string): TabWithId[] {
   return tabs.filter((tab): tab is TabWithId => hasId(tab) && !tab.url?.startsWith(managerUrl));
 }
+
+// 管理页和地址栏共用，query 由调用方提前去空白并转小写。
+export function tabMatchesSearch(tab: { title?: string; url?: string }, query: string): boolean {
+  return (
+    (tab.title?.toLowerCase().includes(query) ?? false) ||
+    (tab.url?.toLowerCase().includes(query) ?? false)
+  );
+}

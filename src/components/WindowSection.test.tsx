@@ -26,7 +26,7 @@ function renderSection(
           tabs={tabs}
           isCurrent={false}
           draggable={false}
-          dupCountByTabId={new Map()}
+          dupGroupByTabId={new Map()}
           previewByTabId={new Map()}
           dedupePreview={false}
           visibleLimit={8}
@@ -126,7 +126,12 @@ describe('WindowSection 折叠', () => {
   });
   // spec 2026-08-17-dup-fold-exemption
   it('折叠区里的重复行照常渲染，more 计数排除它', () => {
-    renderSection({ dupCountByTabId: new Map([[10, 2]]) }, manyTabs);
+    const group = {
+      url: 'https://example.com/',
+      tabs: [manyTabs[9], makeTab({ id: 11, windowId: 2 })],
+    };
+    const dupGroupByTabId = new Map(group.tabs.map((tab) => [tab.id, group]));
+    renderSection({ dupGroupByTabId }, manyTabs);
     expect(screen.getByText('T10')).toBeInTheDocument();
     expect(screen.queryByText('T9')).not.toBeInTheDocument();
     expect(screen.getByText(/还有 1 个标签页/)).toBeInTheDocument();

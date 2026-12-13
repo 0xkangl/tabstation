@@ -1,4 +1,5 @@
-import { type ReadLaterItem, type SavedSession } from './storage';
+import type { ReadLaterItem, SavedSession } from './storage';
+import { tabMatchesSearch } from './tabs';
 import { hostnameOf } from './url';
 
 export type OmniItem =
@@ -12,53 +13,67 @@ export interface OmniSource {
   sessions: SavedSession[];
 }
 
+const CATEGORY_LIMIT = 3;
+const TOTAL_LIMIT = 6;
+
+// 每类仅保留最新的几项。同一时间按输入顺序排列，满额后跳过不可能入选的项。
+function recentMatches<T>(
+  items: T[],
+  matches: (item: T) => boolean,
+  timestamp: (item: T) => number,
+  limit = CATEGORY_LIMIT,
+): T[] {
+  const best: T[] = [];
+  for (const item of items) {
+    if (best.length === limit && timestamp(item) <= timestamp(best[limit - 1])) continue;
+    if (!matches(item)) continue;
+    const time = timestamp(item);
+    let index = best.length;
+    while (index > 0 && time > timestamp(best[index - 1])) index--;
+    best.splice(index, 0, item);
+    if (best.length > limit) best.pop();
+  }
+  return best;
+}
+
 export function matchOmnibox(input: string, source: OmniSource): OmniItem[] {
-  const normalized = input.trim().toLowerCase();
-  if (!normalized) return [];
+  const query = input.trim().toLowerCase();
+  if (!query) return [];
 
-  // 过滤与排序各类
-  const matchedTabs = source.tabs
-    .filter(
-      (t) =>
-        t.id &&
-        ((t.title?.toLowerCase().includes(normalized) ?? false) ||
-          (t.url?.toLowerCase().includes(normalized) ?? false)),
-    )
-    .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))
-    .slice(0, 3)
-    .map((t): OmniItem => ({
+  const results: OmniItem[] = [];
+  const tabs = recentMatches(
+    source.tabs,
+    (tab) => Boolean(tab.id) && tabMatchesSearch(tab, query),
+    (tab) => tab.lastAccessed ?? 0,
+  );
+  for (const tab of tabs) {
+    results.push({
       kind: 'tab',
-      tabId: t.id!,
-      windowId: t.windowId,
-      title: t.title || t.url || 'Unknown',
-      url: t.url || '',
-    }));
+      tabId: tab.id!,
+      windowId: tab.windowId,
+      title: tab.title || tab.url || 'Unknown',
+      url: tab.url || '',
+    });
+  }
 
-  const matchedReads = source.readLater
-    .filter(
-      (r) => r.title.toLowerCase().includes(normalized) || r.url.toLowerCase().includes(normalized),
-    )
-    .sort((a, b) => b.savedAt - a.savedAt)
-    .slice(0, 3)
-    .map((r): OmniItem => ({
-      kind: 'read',
-      id: r.id,
-      title: r.title,
-      url: r.url,
-    }));
+  const reads = recentMatches(
+    source.readLater,
+    (item) => tabMatchesSearch(item, query),
+    (item) => item.savedAt,
+  );
+  for (const { id, title, url } of reads) results.push({ kind: 'read', id, title, url });
 
-  const matchedSessions = source.sessions
-    .filter((s) => s.name.toLowerCase().includes(normalized))
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 3)
-    .map((s): OmniItem => ({
-      kind: 'session',
-      id: s.id,
-      name: s.name,
-      tabCount: s.tabs.length,
-    }));
-
-  return [...matchedTabs, ...matchedReads, ...matchedSessions].slice(0, 6);
+  if (results.length === TOTAL_LIMIT) return results;
+  const sessions = recentMatches(
+    source.sessions,
+    (session) => session.name.toLowerCase().includes(query),
+    (session) => session.createdAt,
+    Math.min(CATEGORY_LIMIT, TOTAL_LIMIT - results.length),
+  );
+  for (const { id, name, tabs } of sessions) {
+    results.push({ kind: 'session', id, name, tabCount: tabs.length });
+  }
+  return results;
 }
 
 export function escapeXml(s: string): string {
@@ -103,37 +118,19 @@ export function buildSuggestion(
   query: string,
   labels: OmniboxLabels = DEFAULT_LABELS,
 ): chrome.omnibox.SuggestResult {
-  if (item.kind === 'tab') {
-    const titleWithMatch = highlightMatch(item.title, query);
-    const hostname = hostnameOf(item.url);
-    const hostnameWithMatch = highlightMatch(hostname, query);
-
-    const description = `<dim>${labels.tab}</dim> ${titleWithMatch} <url>${hostnameWithMatch}</url>`;
+  const content = toContent(item);
+  if (item.kind === 'session') {
+    const name = highlightMatch(item.name, query);
     return {
-      content: toContent(item),
-      description,
+      content,
+      description: `<dim>${labels.session}</dim> ${name} <dim>${labels.tabCount(item.tabCount)}</dim>`,
     };
   }
-
-  if (item.kind === 'read') {
-    const titleWithMatch = highlightMatch(item.title, query);
-    const hostname = hostnameOf(item.url);
-    const hostnameWithMatch = highlightMatch(hostname, query);
-
-    const description = `<dim>${labels.read}</dim> ${titleWithMatch} <url>${hostnameWithMatch}</url>`;
-    return {
-      content: toContent(item),
-      description,
-    };
-  }
-
-  // kind === 'session'
-  const nameWithMatch = highlightMatch(item.name, query);
-
-  const description = `<dim>${labels.session}</dim> ${nameWithMatch} <dim>${labels.tabCount(item.tabCount)}</dim>`;
+  const title = highlightMatch(item.title, query);
+  const host = highlightMatch(hostnameOf(item.url), query);
   return {
-    content: toContent(item),
-    description,
+    content,
+    description: `<dim>${labels[item.kind]}</dim> ${title} <url>${host}</url>`,
   };
 }
 
@@ -152,7 +149,7 @@ export function parseContent(content: string): { kind: OmniItem['kind']; id: str
   const id = parts[1];
 
   if (kind === 'tab' || kind === 'read' || kind === 'session') {
-    return { kind: kind as OmniItem['kind'], id };
+    return { kind, id };
   }
 
   return null;

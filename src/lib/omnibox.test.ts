@@ -63,6 +63,32 @@ describe('matchOmnibox', () => {
     expect(out.filter((i) => i.kind === 'tab')).toHaveLength(3);
   });
 
+  it('并列时保留靠前项，后到的新项仍可入选，已保存窗口只填剩余名额', () => {
+    const source: OmniSource = {
+      tabs: [10, 10, 10, 20].map((lastAccessed, i) =>
+        makeTab({ id: i + 1, title: 'hit', lastAccessed }),
+      ),
+      readLater: [1, 2].map((savedAt) => ({
+        id: String(savedAt),
+        url: 'https://example.com/',
+        title: 'hit',
+        savedAt,
+      })),
+      sessions: [1, 3, 3].map((createdAt, i) => ({
+        id: String(i),
+        name: 'hit',
+        createdAt,
+        tabs: [],
+      })),
+    };
+    const original = structuredClone(source);
+
+    const results = matchOmnibox('hit', source).map(toContent);
+
+    expect(results).toEqual(['tab:4', 'tab:1', 'tab:2', 'read:2', 'read:1', 'session:1']);
+    expect(source).toEqual(original);
+  });
+
   it('类内排序：tab 按 lastAccessed 降序', () => {
     const source: OmniSource = {
       ...emptySource,
