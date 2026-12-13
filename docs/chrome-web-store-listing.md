@@ -374,7 +374,7 @@ The extension does not replace the new tab page or require an external service a
 
 来源：[截图规格](https://developer.chrome.com/docs/webstore/images#screenshots)、[截图质量指南](https://developer.chrome.com/docs/webstore/best-listing#screenshots)。
 
-**本项目交付：** 简体中文和英文各 5 张、1280 × 800 PNG，使用演示数据与对应语言界面。上传顺序为总览、窗口管理、搜索与去重、稍后阅读、已保存窗口。文件和下载包见 [商店素材目录](../chrome-web-store/README.md)。
+**本项目交付：** 简体中文和英文各 5 张、1280 × 800 PNG，使用演示数据与对应语言界面。上传顺序为总览、窗口管理、搜索与去重、稍后阅读、已保存窗口。文件见 [商店素材目录](../chrome-web-store/README.md)。
 
 ### 8.3 小宣传图与横幅宣传图 Promotional images
 
@@ -384,7 +384,10 @@ The extension does not replace the new tab page or require an external service a
 
 **本项目制作建议：** 两张图沿用 Tab Station 品牌标识与橙色视觉元素，以标签页整理的图形表达为主。由于宣传图不支持本地化，优先使用品牌英文名和图形，避免大段中文。分别按 440 × 280 和 1400 × 560 独立构图，不将同一图片拉伸到两个尺寸。
 
-已交付英文 [440 × 280 小宣传图](../chrome-web-store/promo/small-promo-en.png) 与 [1400 × 560 横幅宣传图](../chrome-web-store/promo/marquee-promo-en.png)，分别构图，沿用仓库既有 SVG 品牌标识。
+1.0.0 宣传图按尺寸独立构图，沿用现有 SVG 品牌标识。每个尺寸上传时选择一个语言版本。
+
+- 440 × 280 小宣传图 · [简体中文](../chrome-web-store/promo/small-promo-zh_CN.png) · [English](../chrome-web-store/promo/small-promo-en.png)
+- 1400 × 560 横幅 · [简体中文](../chrome-web-store/promo/marquee-promo-zh_CN.png) · [English](../chrome-web-store/promo/marquee-promo-en.png)
 
 ### 8.4 宣传视频 Promotional video
 

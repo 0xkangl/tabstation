@@ -1,177 +1,109 @@
 <!doctype html>
-<html>
-  <meta charset="utf-8" /><title>Tab Station — small-promo-en</title
-  ><style>
-    * {
-      box-sizing: border-box;
-    }
-    html,
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Tab Station — small-promo-en</title>
+  <style>
     body {
       margin: 0;
       width: 440px;
       height: 280px;
       overflow: hidden;
-    }
-    body {
-      background: #201b18;
+      background: radial-gradient(ellipse at 50% 110%, #74391f, transparent 62%), #261c18;
       color: #fff7e8;
-      font-family: -apple-system, BlinkMacSystemFont, 'Arial', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
     }
-    .art {
+    main {
       position: relative;
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(ellipse at 88% 55%, #643621 0, transparent 63%);
+      box-sizing: border-box;
+      text-align: center;
+      padding: 26px 0;
     }
-    .brand {
-      position: absolute;
-      left: 24px;
-      top: 20px;
+    header {
       display: flex;
+      justify-content: center;
       align-items: center;
-      gap: 5px;
-      font-size: 23px;
+      gap: 10px;
       font-weight: 600;
-      letter-spacing: -0.7px;
+      letter-spacing: -0.01em;
+      font-size: 27px;
     }
-    .brand svg {
-      width: 44px;
-      height: 44px;
+    header svg {
+      width: 38px;
+      height: auto;
     }
     h1 {
-      position: absolute;
-      left: 29px;
-      top: 81px;
-      margin: 0;
-      font-size: 33px;
-      line-height: 1.08;
-      letter-spacing: -0.9px;
-      font-weight: 650;
+      margin: 15px 0 0;
+      font-size: 45px;
+      line-height: 1.04;
+      letter-spacing: -0.012em;
+      font-weight: 750;
     }
-    h1 em {
-      font-style: normal;
-      color: #ef916b;
+    span {
+      color: #ff9261;
     }
-    .sub {
-      position: absolute;
-      left: 78px;
-      top: 339px;
-      font-size: 22px;
-      line-height: 1.6;
-      color: #d1b7a5;
-    }
-    .tags {
-      position: absolute;
-      left: 30px;
-      bottom: 26px;
-      display: flex;
-      gap: 11px;
-      color: #e9d5c6;
-      font-size: 12px;
-    }
-    .tags b {
-      font-weight: 400;
-    }
-    .tabs {
-      position: absolute;
-      left: 311px;
-      top: 113px;
-      transform: rotate(-7deg);
-    }
-    .tab {
-      position: absolute;
-      width: 30px;
-      height: 33px;
-      border: 1px solid #916044;
-      border-radius: 5px;
-      background: #493126;
-      box-shadow: 0 9px 25px #100a0740;
-      display: flex;
-      align-items: center;
-      padding: 5px;
-      gap: 10px;
-    }
-    .tab:before {
-      content: '';
-      position: absolute;
-      left: 4px;
-      top: -5px;
-      width: 13px;
-      height: 5px;
-      border-radius: 5px 5px 0 0;
-      background: inherit;
-      border: 1px solid #916044;
-      border-bottom: 0;
-    }
-    .tab i {
-      display: block;
-      width: 9px;
-      height: 9px;
-      border-radius: 4px;
-      background: #ed693c;
-    }
-    .tab span {
-      display: none;
-      width: 70px;
-      height: 5px;
-      background: #b39682;
-      border-radius: 3px;
-    }
-    .c1 {
-      background: #c4552d;
-      border-color: #ed996d;
-    }
-    .c1:before {
-      border-color: #ed996d;
-    }
-    .c1 i {
-      background: #fff7e8;
-    }
-    .c1 span {
-      background: #f4c5a7;
-    }
-    .tabs:before {
-      content: '';
-      position: absolute;
-      left: -20px;
-      top: -28px;
-      width: 142px;
-      height: 182px;
-      border: 1px solid #79503a50;
-      border-radius: 18px;
-    }
-    .dot {
-      position: absolute;
-      right: 34px;
-      top: 82px;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #ef916b;
+    p {
+      font-size: 30px;
+      color: #f2d6c0;
+      letter-spacing: -0.015em;
+      margin: 36px 0;
     }
   </style>
-  <div class="art">
-    <div class="brand">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="#ED693C">
-        <rect x="24" y="30" width="22" height="28" rx="6" />
-        <rect x="53" y="30" width="22" height="68" rx="6" />
-        <rect x="82" y="30" width="22" height="28" rx="6" />
+  <svg
+    style="position: absolute"
+    width="440"
+    height="280"
+    fill="none"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path
+      d="M-5 208Q48 273 123 226T285 221T455 187"
+      stroke="#e68d5d"
+      stroke-width="2"
+      stroke-dasharray="4 7"
+    />
+    <g transform="translate(21 218) rotate(-12) scale(0.36)">
+      <rect x="0" y="9" width="350" height="94" rx="26" fill="#dda886" />
+      <rect width="350" height="94" rx="26" fill="#fff7e8" />
+      <g transform="translate(49 46)" color="#ed693c" stroke="currentColor" stroke-width="6">
+        <circle cx="0" cy="0" r="14" />
+        <path d="M11 11l13 13" />
+      </g>
+      <path d="M98 47H238" stroke="#e7cbb6" stroke-width="14" />
+      <path d="M295 38l18 18m0-18-18 18" stroke="#ad8771" stroke-width="5" />
+    </g>
+    <g transform="translate(295 191) rotate(13) scale(0.36)">
+      <rect x="0" y="9" width="350" height="94" rx="26" fill="#dda886" />
+      <rect width="350" height="94" rx="26" fill="#fff7e8" />
+      <g transform="translate(49 46)" color="#ed693c" stroke="currentColor" stroke-width="6">
+        <path d="M-13 -18h29v39L2 11l-15 10Z" fill="currentColor" />
+      </g>
+      <path d="M98 47H208" stroke="#e7cbb6" stroke-width="14" />
+      <path d="M295 38l18 18m0-18-18 18" stroke="#ad8771" stroke-width="5" />
+    </g>
+    <g transform="translate(150 209) rotate(0) scale(0.4)">
+      <rect x="0" y="9" width="350" height="94" rx="26" fill="#ac4022" />
+      <rect width="350" height="94" rx="26" fill="#ed693c" />
+      <g transform="translate(49 46)" color="#fff7e8" stroke="currentColor" stroke-width="6">
+        <path d="M-18 -9h36l-9 -9m9 9-9 9M18 10h-36l9 9m-9-9 9-9" />
+      </g>
+      <path d="M98 47H250" stroke="#ffdbbc" stroke-width="14" />
+      <path d="M295 38l18 18m0-18-18 18" stroke="#fff7e8" stroke-width="5" />
+    </g>
+  </svg>
+  <main>
+    <header>
+      <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+        <!-- 标签成 T：暖橙底 + 奶油白标签，各尺寸共用同一几何。 -->
+        <rect width="128" height="128" rx="28" fill="#ED693C" />
+        <g fill="#FFF7E8">
+          <rect x="24" y="30" width="22" height="28" rx="6" />
+          <rect x="53" y="30" width="22" height="68" rx="6" />
+          <rect x="82" y="30" width="22" height="28" rx="6" />
+        </g>
       </svg>
-      <span>Tab Station</span>
-    </div>
-    <h1>Your tabs.<br /><em>In your hands.</em></h1>
-    <div class="tags"><b>Find. Arrange. Resume.</b></div>
-    <div class="tabs">
-      <div class="tab c0" style="left: 0px; top: 0px"><i></i><span></span></div>
-      <div class="tab c1" style="left: 34px; top: 0px"><i></i><span></span></div>
-      <div class="tab c2" style="left: 68px; top: 0px"><i></i><span></span></div>
-      <div class="tab c0" style="left: 0px; top: 41px"><i></i><span></span></div>
-      <div class="tab c1" style="left: 34px; top: 41px"><i></i><span></span></div>
-      <div class="tab c2" style="left: 68px; top: 41px"><i></i><span></span></div>
-      <div class="tab c0" style="left: 0px; top: 82px"><i></i><span></span></div>
-      <div class="tab c1" style="left: 34px; top: 82px"><i></i><span></span></div>
-      <div class="tab c2" style="left: 68px; top: 82px"><i></i><span></span></div>
-    </div>
-    <div class="dot"></div>
-  </div>
+      Tab Station
+    </header>
+    <h1>All your tabs.<br /><span>One place.</span></h1>
+  </main>
 </html>
