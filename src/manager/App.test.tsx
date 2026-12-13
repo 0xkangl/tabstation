@@ -115,7 +115,7 @@ describe('App', () => {
     expect(stats).toHaveTextContent('0待读');
   });
 
-  it('页脚展示版权链接并跳转官网', async () => {
+  it('页脚展示版权年份及 Tab Station 和 OmniKit 链接', async () => {
     seedTwoWindows();
     render(<App />);
     await waitFor(() => expect(screen.getByText('A1')).toBeInTheDocument());
@@ -125,13 +125,12 @@ describe('App', () => {
     expect(footer.getAllByRole('link')).toHaveLength(2);
     expect(footer.getByRole('link', { name: 'Tab Station' })).toHaveAttribute(
       'href',
-      'https://tabstation.omnikit.run',
+      'https://tabstation.omnikit.run/',
     );
     expect(footer.getByText(/^© \d{4}$/)).toBeVisible();
-    const link = footer.getByRole('link', {
-      name: 'Hangzhou Changye Network Technology Co., Ltd.',
-    });
-    expect(link).toHaveAttribute('href', 'https://changyetech.com');
+    const link = footer.getByRole('link', { name: 'OmniKit' });
+    expect(link).toHaveAttribute('href', 'https://omnikit.run/');
+    expect(footer.queryByText(/Hangzhou/)).not.toBeInTheDocument();
   });
 
   it('默认视图：无设置时进全部模式（default-view spec）', async () => {

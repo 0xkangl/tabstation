@@ -16,17 +16,16 @@ function renderFooter() {
 }
 
 describe('CopyrightFooter', () => {
-  it('年份不可点击，仅公司名链接官网', () => {
+  it('当前年份不可点击，版权品牌在 OmniKit 之前', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-08-16T12:00:00'));
+    vi.setSystemTime(new Date('2031-08-16T12:00:00'));
 
     renderFooter();
 
-    expect(screen.getByText('© 2026')).not.toHaveRole('link');
-    const link = screen.getByRole('link', {
-      name: 'Hangzhou Changye Network Technology Co., Ltd.',
-    });
-    expect(link).toHaveAttribute('href', 'https://changyetech.com');
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(/^© 2031 Tab Station\s*·\s*OmniKit$/);
+    expect(screen.getByText('© 2031')).not.toHaveRole('link');
+    const link = screen.getByRole('link', { name: 'OmniKit' });
+    expect(link).toHaveAttribute('href', 'https://omnikit.run/');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
   });
@@ -35,12 +34,12 @@ describe('CopyrightFooter', () => {
     renderFooter();
 
     const link = screen.getByRole('link', { name: 'Tab Station' });
-    expect(link).toHaveAttribute('href', 'https://tabstation.omnikit.run');
+    expect(link).toHaveAttribute('href', 'https://tabstation.omnikit.run/');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
   });
 
-  it('页脚仅有品牌和公司两个链接，没有设置入口', () => {
+  it('页脚仅有Tab Station 和 OmniKit两个链接，没有设置入口', () => {
     renderFooter();
 
     expect(screen.getAllByRole('link')).toHaveLength(2);

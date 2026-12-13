@@ -7,13 +7,13 @@ export function CopyrightFooter() {
 
   return (
     <footer className="copyright-footer">
-      <a href="https://tabstation.omnikit.run" target="_blank" rel="noreferrer noopener">
+      <span>{t('footer.copyrightYear', { year })}</span>{' '}
+      <a href="https://tabstation.omnikit.run/" target="_blank" rel="noreferrer noopener">
         {t('footer.brand')}
       </a>
       <span className="footer-sep">·</span>
-      <span>{t('footer.copyrightYear', { year })}</span>{' '}
-      <a href="https://changyetech.com" target="_blank" rel="noreferrer noopener">
-        {t('footer.companyName')}
+      <a href="https://omnikit.run/" target="_blank" rel="noreferrer noopener">
+        OmniKit
       </a>
     </footer>
   );

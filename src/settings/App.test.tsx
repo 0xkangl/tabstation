@@ -110,7 +110,7 @@ describe('设置页', () => {
     await waitFor(() => expect(screen.getByText('⌘')).toBeInTheDocument());
   });
 
-  it('页脚展示版权链接并跳转官网', () => {
+  it('页脚展示版权年份及 Tab Station 和 OmniKit 链接', () => {
     render(<App />);
 
     const footer = within(screen.getByRole('contentinfo'));
@@ -118,14 +118,13 @@ describe('设置页', () => {
     expect(footer.getAllByRole('link')).toHaveLength(2);
     expect(footer.getByRole('link', { name: 'Tab Station' })).toHaveAttribute(
       'href',
-      'https://tabstation.omnikit.run',
+      'https://tabstation.omnikit.run/',
     );
     expect(footer.getByText(/^© \d{4}$/)).toBeVisible();
-    const link = footer.getByRole('link', {
-      name: 'Hangzhou Changye Network Technology Co., Ltd.',
-    });
-    expect(link).toHaveAttribute('href', 'https://changyetech.com');
-    expect(screen.getAllByText(/Hangzhou Changye Network Technology Co\., Ltd\./)).toHaveLength(1);
+    const link = footer.getByRole('link', { name: 'OmniKit' });
+    expect(link).toHaveAttribute('href', 'https://omnikit.run/');
+    expect(footer.queryByText(/Hangzhou/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('OmniKit')).toHaveLength(1);
   });
 
   it('主题卡片：点击深色 → 落盘 + data-theme 切换 + 分组反馈', async () => {
