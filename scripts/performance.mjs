@@ -20,12 +20,8 @@ registerHooks({
 
 async function loadAlgorithms(directory) {
   const { groupByDomain } = await import(pathToFileURL(join(directory, 'grouping.ts')));
-  const storage = await import(pathToFileURL(join(directory, 'storage.ts')));
-  const batch =
-    storage.upsertReadLaterBatch ??
-    ((list, tabs, now, newId) =>
-      tabs.reduce((result, tab) => storage.upsertReadLater(result, tab, now, newId()), list));
-  return { groupByDomain, batch };
+  const { upsertReadLaterBatch } = await import(pathToFileURL(join(directory, 'storage.ts')));
+  return { groupByDomain, batch: upsertReadLaterBatch };
 }
 
 function measure(run) {
@@ -77,7 +73,7 @@ if (process.argv.includes('--compare')) {
   mkdirSync(temporaryRoot, { recursive: true });
   const baselineDirectory = mkdtempSync(join(temporaryRoot, 'performance-'));
   try {
-    for (const name of ['grouping', 'storage', 'dedupe', 'url']) {
+    for (const name of ['grouping', 'storage', 'dedupe', 'url', 'tabs']) {
       const source = execFileSync('git', ['show', `HEAD:src/lib/${name}.ts`], {
         cwd: root,
         encoding: 'utf8',
