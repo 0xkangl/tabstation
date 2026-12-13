@@ -53,7 +53,7 @@
 | `src/newtab/main.test.tsx` | 新建 | 挂载测试，照 `manager/main.test.tsx` |
 | `vite.config.ts` | 修改 | `rollupOptions.input` 增加 `newtab` |
 | `public/manifest.json` | 修改 | 增加 `chrome_url_overrides` |
-| `CLAUDE.md` | 修改 | 目录树加 `src/newtab/`；`manager-url.ts` 的引用改为 `urls.ts` |
+| 项目规则文档 | 修改 | 目录树加 `src/newtab/`；`manager-url.ts` 的引用改为 `urls.ts` |
 | `README.md` | 修改 | 首屏声明扩展会接管新标签页 |
 
 ---
@@ -234,13 +234,13 @@ createRoot(root).render(<App />);
 
 **Files:**
 
-- Modify: `CLAUDE.md`、`README.md`、`src/manager/App.tsx`（注释）
+- Modify: 项目规则文档、`README.md`、`src/manager/App.tsx`（注释）
 
 - [ ] **Step 1: 代码注释**
 
 `App.tsx` 中隐身范围那句注释的括号内容补上「新标签页」，使其与实际覆盖范围一致（§3）。
 
-- [ ] **Step 2: `CLAUDE.md`**
+- [ ] **Step 2: 项目规则文档**
 
 - Repository Structure 目录树加 `src/newtab/` 条目。
 - 「管理页路径唯一定义在 `src/lib/manager-url.ts`」一句改为 `src/lib/urls.ts`，并说明该模块同时定义新标签页路径与自有页面前缀。

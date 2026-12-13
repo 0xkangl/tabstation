@@ -13,7 +13,7 @@ Implements: [docs/specs/2026-08-17-release-automation.md](../specs/2026-08-17-re
 - 版本单一来源：构建期由 `package.json` 注入 `dist/manifest.json`。
 - `make package`：把 `dist/` 打成 `tab-station-<version>.zip`。
 - `.github/workflows/ci.yml`、`.github/workflows/release.yml`。
-- README 发布章节与 CLAUDE.md 结构索引更新。
+- README 发布章节与项目规则文档的结构索引更新。
 
 **不在范围内**
 
@@ -33,7 +33,7 @@ Implements: [docs/specs/2026-08-17-release-automation.md](../specs/2026-08-17-re
 5. **`.gitignore` 忽略 zip 产物** → 验证：打包后 `git status` 干净。
 6. **编写 `ci.yml`** → 验证：语法自检通过，步骤与本地 `make check` 等价。
 7. **编写 `release.yml`** → 验证：语法自检通过；版本校验逻辑在不一致时退出非零。
-8. **更新 README 与 CLAUDE.md** → 验证：链接可达，结构树含 `.github/`。
+8. **更新 README 与项目规则文档** → 验证：链接可达，结构树含 `.github/`。
 9. **全量 `make check`** → 验证：全绿。
 
 ## 验收标准

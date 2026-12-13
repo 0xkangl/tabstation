@@ -143,17 +143,17 @@ export async function restoreSession(session: SavedSession, mode: Settings['newW
 omnibox 事件在 MV3 service worker 中处理，SW 随时休眠，每次 `onInputChanged` 都可能是冷启动。因此：
 
 - 每次回调**现场**读取 `chrome.tabs.query({})` 与 `chrome.storage.local`，**绝不缓存**上一次的结果或在模块作用域持有状态。
-- 这与 `CLAUDE.md` 既有的「SW 不得持有内存状态，每次唤醒都从 storage 重读」约定一致，不是本 spec 的新约束。
+- 这与项目规则文档中既有的「SW 不得持有内存状态，每次唤醒都从 storage 重读」约定一致，不是本 spec 的新约束。
 - 逐字输入会带来逐字的 query，在 tab 数量级下成本可忽略；不做防抖——防抖需要定时器与跨事件状态，正是 SW 环境下最脆弱的东西。
 
 ## 8. background 职责边界变更
 
-`src/background.ts` 当前的职责被定义为「唯一职责：图标点击 / 快捷键 → 管理页单例」，`CLAUDE.md` 与代码顶部注释均如此表述。挂载 omnibox 事件后，其职责扩大为**扩展的命令入口**（多了一类事件源）。
+`src/background.ts` 当前的职责被定义为「唯一职责：图标点击 / 快捷键 → 管理页单例」，项目规则文档与代码顶部注释均如此表述。挂载 omnibox 事件后，其职责扩大为**扩展的命令入口**（多了一类事件源）。
 
 约束：
 
 - 匹配、排序、建议构造、`content` 编解码全部在 `src/lib/omnibox.ts` 中以纯函数实现并单测；`background.ts` 只保留 `chrome.*` 事件监听与副作用调用这层胶水。
-- 实现阶段必须同步更新 `CLAUDE.md` 中描述 background 职责的语句与 `background.ts` 顶部注释，否则文档立即漂移。
+- 实现阶段必须同步更新项目规则文档中描述 background 职责的语句与 `background.ts` 顶部注释，否则文档立即漂移。
 
 ## 9. 边界情况
 

@@ -32,7 +32,7 @@
 1. **没有 dev server**。逻辑验证全部走 Vitest（`pnpm vitest run <file>`），不要试图起浏览器。
 2. **`chrome.*` 在测试里是 mock 的**：`src/test/chrome-mock.ts` 由 `src/test/setup.ts` 在模块级安装并每例重置，用 `getChromeMock()` 取 `{ chromeMock, storageData }`。mock 的扩展 id 是 `test-id`，故 `chrome.runtime.getURL('')` 返回 `chrome-extension://test-id/`。
 3. **mock 目前没有 `omnibox`**，Task 3 需要先补上（含四个 `MockEvent`）。
-4. **service worker 不得持有内存状态**，这是仓库既有约定（`CLAUDE.md`），本功能必须遵守。
+4. **service worker 不得持有内存状态**，这是仓库既有约定，本功能必须遵守。
 
 单文件测试命令：`pnpm vitest run src/lib/omnibox.test.ts`
 全量校验：`make check`
@@ -51,7 +51,7 @@
 | `src/background.test.ts` | 修改 | omnibox 行为测试 |
 | `public/manifest.json` | 修改 | 增加 `"omnibox": { "keyword": "ts" }` |
 | `src/i18n/zh_CN.json` / `en.json` | 修改 | 默认建议与类型标签文案 |
-| `CLAUDE.md` | 修改 | background 职责描述由「唯一职责：管理页单例」改为「扩展的命令入口」 |
+| 项目规则文档 | 修改 | background 职责描述由「唯一职责：管理页单例」改为「扩展的命令入口」 |
 
 ---
 
@@ -304,7 +304,7 @@ describe('restoreSession', () => {
 - Modify: `src/background.test.ts`
 - Modify: `public/manifest.json`
 - Modify: `src/i18n/zh_CN.json`、`src/i18n/en.json`
-- Modify: `CLAUDE.md`
+- Modify: 项目规则文档
 
 **Interfaces:**
 
@@ -390,7 +390,7 @@ describe('omnibox', () => {
 
 - [ ] **Step 6: 文档同步**
 
-`CLAUDE.md` 中描述 background 的语句由「唯一职责是图标点击/快捷键 → 聚焦或创建管理页单例」改为「扩展的命令入口：图标点击 / 快捷键 → 管理页单例，地址栏关键字 → 搜索自有数据」。`src/background.ts` 顶部注释同步。
+项目规则文档中描述 background 的语句由「唯一职责是图标点击/快捷键 → 聚焦或创建管理页单例」改为「扩展的命令入口：图标点击 / 快捷键 → 管理页单例，地址栏关键字 → 搜索自有数据」。`src/background.ts` 顶部注释同步。
 
 - [ ] **Step 7: 跑测试确认通过**
 

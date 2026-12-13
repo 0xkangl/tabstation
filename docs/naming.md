@@ -118,7 +118,7 @@
 
 ## 9. 旧名处置
 
-`tabstage` 为定名前的临时初稿名，**已作废**。2026-08-15 已完成全仓库替换：`package.json`、`Makefile`、`_locales/{en,zh_CN}/messages.json`、`src/manager/index.html`、`CLAUDE.md`、`CONTEXT.md`，以及 `docs/specs/`、`docs/plans/` 的文件名与正文，一律按 §2 写法（标识符 `tabstation`／品牌名 `Tab Station`）。`manifest.json` 用 `__MSG_extName__` 占位，随 `_locales` 自动生效；`src/lib/manager-url.ts` 只含扩展内相对路径，不含旧名。
+`tabstage` 为定名前的临时初稿名，**已作废**。2026-08-15 已完成全仓库替换：`package.json`、`Makefile`、`_locales/{en,zh_CN}/messages.json`、`src/manager/index.html`、`CONTEXT.md`，以及 `docs/specs/`、`docs/plans/` 的文件名与正文，一律按 §2 写法（标识符 `tabstation`／品牌名 `Tab Station`）。`manifest.json` 用 `__MSG_extName__` 占位，随 `_locales` 自动生效；`src/lib/manager-url.ts` 只含扩展内相对路径，不含旧名。
 
 两处**有意保留**旧名：
 

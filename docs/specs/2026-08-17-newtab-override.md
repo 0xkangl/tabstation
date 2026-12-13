@@ -168,4 +168,4 @@ src/newtab/
 1. 商店描述中显式声明扩展会接管新标签页，并说明其内容即 tab 管理界面——接管须被叙述为「tab 管理」这一单一用途的延伸，而非独立的第二功能。
 2. `README.md` 首屏功能说明中同样声明。
 
-同时实现阶段需更新 `CLAUDE.md` 的 Repository Structure 目录树，加入 `src/newtab/`。
+同时实现阶段需更新项目规则文档的 Repository Structure 目录树，加入 `src/newtab/`。

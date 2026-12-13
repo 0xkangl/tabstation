@@ -59,7 +59,7 @@ Tab Station 尚未上架 Chrome 应用商店，需要以未打包扩展方式加
 
 ## 开发指南
 
-开始修改前先阅读 [AGENTS.md](AGENTS.md) 的项目规则与文档索引，以及 [CONTEXT.md](CONTEXT.md) 的领域词汇表。`CLAUDE.md` 通过 `@AGENTS.md` 加载同一份规则。
+开始修改前先阅读 [AGENTS.md](AGENTS.md) 的项目规则与文档索引，以及 [CONTEXT.md](CONTEXT.md) 的领域词汇表。
 
 项目使用 React 19、TypeScript、Vite 和 Vitest。扩展没有传统 dev server 或 HMR；`pnpm dev` 运行的是产物型 watch 构建，输出到 `dist/`。
 
@@ -134,7 +134,6 @@ tag 名中带连字符（如 `v0.2.0-beta.1`）会被自动标记为预发布。
 ```text
 tabstation/
 ├── AGENTS.md             # 项目规则与文档索引的权威正文
-├── CLAUDE.md             # 引用 AGENTS.md
 ├── CONTEXT.md            # 领域词汇表
 ├── ROADMAP.md            # 后续方向与待验证边界
 ├── scripts/              # 算法性能测量脚本
