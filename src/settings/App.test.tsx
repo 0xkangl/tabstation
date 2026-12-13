@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getChromeMock } from '../test/chrome-mock';
+import { makeTab } from '../test/factories';
+import { managerUrl } from '../lib/urls';
 import App from './App';
 
 afterEach(() => {
@@ -10,6 +12,54 @@ afterEach(() => {
 });
 
 describe('设置页', () => {
+  it('设置顶栏提供主题和文字返回按钮，回到已有管理页并遵守全浏览器单例', async () => {
+    const user = userEvent.setup();
+    const { chromeMock } = getChromeMock();
+    chromeMock.tabs.query.mockResolvedValue([makeTab({ id: 33, windowId: 2, url: managerUrl() })]);
+    render(<App />);
+    await screen.findByText('⌘');
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByText('设置')).toBeVisible();
+    expect(header.getByRole('button', { name: /切换至/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '设置' })).not.toBeInTheDocument();
+    const back = header.getByRole('button', { name: '返回标签管理' });
+    expect(back).toHaveTextContent('返回标签管理');
+
+    await user.click(back);
+
+    await waitFor(() => expect(chromeMock.tabs.update).toHaveBeenCalledWith(33, { active: true }));
+    expect(chromeMock.windows.update).toHaveBeenCalledWith(2, { focused: true });
+    expect(chromeMock.tabs.create).not.toHaveBeenCalled();
+  });
+
+  it('设置目录标识当前分区，点击切换当前项', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('⌘');
+    const appearance = screen.getByRole('link', { name: '外观' });
+    const behavior = screen.getByRole('link', { name: '行为' });
+    expect(appearance).toHaveAttribute('aria-current', 'location');
+
+    await user.click(behavior);
+
+    expect(behavior).toHaveAttribute('aria-current', 'location');
+    expect(appearance).not.toHaveAttribute('aria-current');
+  });
+
+  it('设置页顶栏主题切换同步选中卡片和存储偏好', async () => {
+    const user = userEvent.setup();
+    const { storageData } = getChromeMock();
+    storageData.settings = { theme: 'dark' };
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: '切换至浅色' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '浅色' })).toHaveAttribute('aria-pressed', 'true'),
+    );
+    expect(storageData.settings).toMatchObject({ theme: 'light' });
+  });
+
   it('存储写入尚未完成时不显示成功反馈', async () => {
     const { chromeMock } = getChromeMock();
     render(<App />);
@@ -51,7 +101,7 @@ describe('设置页', () => {
 
   it('渲染五个分组与版本号', async () => {
     render(<App />);
-    expect(screen.getByText('设置')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '设置' })).toBeInTheDocument();
     expect(screen.getByText(/所有改动即时保存/)).toBeInTheDocument();
     expect(screen.getAllByText('外观').length).toBeGreaterThan(0);
     expect(screen.getByText('v0.1.0')).toBeInTheDocument();
@@ -63,7 +113,15 @@ describe('设置页', () => {
   it('页脚展示版权链接并跳转官网', () => {
     render(<App />);
 
-    const link = screen.getByRole('link', {
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.queryByRole('button')).not.toBeInTheDocument();
+    expect(footer.getAllByRole('link')).toHaveLength(2);
+    expect(footer.getByRole('link', { name: 'Tab Station' })).toHaveAttribute(
+      'href',
+      'https://tabstation.omnikit.run',
+    );
+    expect(footer.getByText(/^© \d{4}$/)).toBeVisible();
+    const link = footer.getByRole('link', {
       name: 'Hangzhou Changye Network Technology Co., Ltd.',
     });
     expect(link).toHaveAttribute('href', 'https://changyetech.com');
@@ -174,7 +232,7 @@ describe('设置页', () => {
     render(<App />);
     await userEvent.selectOptions(screen.getByLabelText('界面语言'), 'en');
     await waitFor(() => expect((storageData.settings as { language: string }).language).toBe('en'));
-    expect(await screen.findByText('Settings')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
   });
 
   it.each([

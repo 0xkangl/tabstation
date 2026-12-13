@@ -30,6 +30,64 @@ const winBlockOf = (label: string) => {
 };
 
 describe('App', () => {
+  it('顶栏只保留主题和设置图标，键盘聚焦显示设置提示，Enter 打开扩展选项', async () => {
+    const user = userEvent.setup();
+    seedTwoWindows();
+    render(<App />);
+    await screen.findByText('A1');
+    const header = within(screen.getByRole('banner'));
+    const theme = header.getByRole('button', { name: /切换至/ });
+    const settings = screen.getByRole('button', { name: '设置' });
+    expect(header.getAllByRole('button')).toEqual([theme, settings]);
+    expect(header.queryByText('标签管理')).not.toBeInTheDocument();
+    expect(header.queryByText('设置')).not.toBeInTheDocument();
+    expect(settings).toHaveAttribute('aria-label', '设置');
+    expect(settings.textContent).toBe('');
+    expect(settings.querySelector('svg')).toBeInTheDocument();
+
+    await user.tab();
+    expect(theme).toHaveFocus();
+    await user.tab();
+    expect(settings).toHaveFocus();
+    expect(screen.getByRole('tooltip')).toHaveTextContent('设置');
+    expect(settings).toHaveAccessibleDescription('设置');
+    expect(getChromeMock().chromeMock.runtime.openOptionsPage).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+
+    expect(getChromeMock().chromeMock.runtime.openOptionsPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('顶栏切换主题落盘且保留其他偏好', async () => {
+    const user = userEvent.setup();
+    seedTwoWindows();
+    const { storageData } = getChromeMock();
+    storageData.settings = { theme: 'light', visibleTabs: 16 };
+    render(<App />);
+    await screen.findByText('A1');
+
+    await user.click(screen.getByRole('button', { name: '切换至深色' }));
+
+    expect(await screen.findByRole('button', { name: '切换至浅色' })).toBeInTheDocument();
+    expect(storageData.settings).toMatchObject({ theme: 'dark', visibleTabs: 16 });
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('斜杠聚焦搜索，保留修饰键组合与输入框内的斜杠', async () => {
+    const user = userEvent.setup();
+    seedTwoWindows();
+    render(<App />);
+    await screen.findByText('A1');
+    const input = screen.getByRole('searchbox');
+
+    await user.keyboard('{Control>}/{/Control}');
+    expect(input).not.toHaveFocus();
+    await user.keyboard('/');
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('');
+    await user.keyboard('a/b');
+    expect(input).toHaveValue('a/b');
+  });
+
   it('窗口模式：当前窗口置顶带「当前」胶囊、管理页隐身且不计数', async () => {
     seedTwoWindows();
     seedWindowView();
@@ -62,7 +120,15 @@ describe('App', () => {
     render(<App />);
     await waitFor(() => expect(screen.getByText('A1')).toBeInTheDocument());
 
-    const link = screen.getByRole('link', {
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.queryByRole('button')).not.toBeInTheDocument();
+    expect(footer.getAllByRole('link')).toHaveLength(2);
+    expect(footer.getByRole('link', { name: 'Tab Station' })).toHaveAttribute(
+      'href',
+      'https://tabstation.omnikit.run',
+    );
+    expect(footer.getByText(/^© \d{4}$/)).toBeVisible();
+    const link = footer.getByRole('link', {
       name: 'Hangzhou Changye Network Technology Co., Ltd.',
     });
     expect(link).toHaveAttribute('href', 'https://changyetech.com');
@@ -175,7 +241,7 @@ describe('App', () => {
     expect(screen.getByText('X1')).toBeInTheDocument();
     expect(screen.queryByText('D1')).not.toBeInTheDocument();
     expect(screen.queryByText('窗口 1')).not.toBeInTheDocument();
-    expect(screen.getByText('−1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /全局去重.*关闭 1 页/ })).toBeInTheDocument();
   });
 
   it('空白点击聚焦搜索框；控件点击与文本选择不抢焦点', async () => {
@@ -361,6 +427,59 @@ describe('一键去重', () => {
     return chromeMock;
   }
 
+  it('键盘聚焦全局去重按钮预览保留与待删除，移出焦点取消且没有执行', async () => {
+    const user = userEvent.setup();
+    const chromeMock = seedDuplicates();
+    render(<App />);
+    await screen.findByText('D1');
+    await user.click(screen.getByRole('searchbox'));
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: /一键去重/ })).toHaveFocus();
+    expect(screen.getByText('D1').closest('li')).toHaveClass('dup-doomed');
+    expect(screen.getByText('D2').closest('li')).toHaveClass('dup-keep');
+    await user.tab({ shift: true });
+
+    expect(screen.getByText('D1').closest('li')).not.toHaveClass('dup-doomed');
+    expect(screen.getByText('D2').closest('li')).not.toHaveClass('dup-keep');
+    expect(chromeMock.tabs.remove).not.toHaveBeenCalled();
+  });
+
+  it('键盘预览中其他窗口移除最后一个重复项，按钮消失后恢复普通标签页', async () => {
+    const user = userEvent.setup();
+    const { chromeMock } = getChromeMock();
+    const original = makeTab({ id: 1, windowId: 1, title: '保留的标签', url: 'https://a.com/' });
+    const other = makeTab({
+      id: 2,
+      windowId: 1,
+      index: 1,
+      title: '普通标签',
+      url: 'https://b.com/',
+    });
+    const duplicate = makeTab({
+      id: 3,
+      windowId: 2,
+      title: '其他窗口的副本',
+      url: 'https://a.com/',
+    });
+    chromeMock.tabs.query.mockResolvedValue([original, other, duplicate]);
+    chromeMock.windows.getAll.mockResolvedValue([makeWindow({ id: 1 }), makeWindow({ id: 2 })]);
+    render(<App />);
+    await screen.findByText('普通标签');
+    await user.click(screen.getByRole('searchbox'));
+    await user.tab();
+    expect(screen.getByRole('button', { name: /一键去重/ })).toHaveFocus();
+    expect(screen.queryByText('普通标签')).not.toBeInTheDocument();
+
+    chromeMock.tabs.query.mockResolvedValue([original, other]);
+    await act(async () => chromeMock.tabs.onRemoved.emit());
+
+    expect(screen.queryByRole('button', { name: /一键去重/ })).not.toBeInTheDocument();
+    expect(screen.getByText('普通标签')).toBeInTheDocument();
+    expect(screen.getByText('保留的标签')).toBeInTheDocument();
+    expect(chromeMock.tabs.remove).not.toHaveBeenCalled();
+  });
+
   it('常驻 ×2 徽标；hover 去重按钮 → 待删行出现删除线样式', async () => {
     seedDuplicates();
     render(<App />);
@@ -377,11 +496,11 @@ describe('一键去重', () => {
     expect(screen.getByText('D1').closest('li')).not.toHaveClass('dup-doomed');
   });
 
-  it('按钮带待关数 −1；点击 → 关闭待删 tab（保留最近浏览）', async () => {
+  it('按钮说明将关闭 1 页；点击 → 关闭待删 tab（保留最近浏览）', async () => {
     const chromeMock = seedDuplicates();
     render(<App />);
     await waitFor(() => expect(screen.getByText('D1')).toBeInTheDocument());
-    expect(screen.getByText('−1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /一键去重.*关闭 1 页/ })).toBeInTheDocument();
     await userEvent.click(screen.getByText(/一键去重/));
     await waitFor(() => expect(chromeMock.tabs.remove).toHaveBeenCalledWith([1]));
   });

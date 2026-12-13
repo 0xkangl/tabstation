@@ -1,17 +1,24 @@
-/* 两页共享设计令牌；配色依据：docs/specs/2026-11-14-warm-theme.md */
+/* 两页共享设计令牌；配色依据：docs/specs/2026-12-13-design-preview.md */
 
 :root {
   color-scheme: light;
   --motion-fast: 140ms;
-  --motion-normal: 200ms;
-  --motion-enter: 240ms;
+  --motion-normal: 180ms;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+  --text-title: 26px;
+  --text-heading: 16px;
+  --text-body: 14px;
+  --text-small: 13px;
+  --content-width: 1392px;
+  --gutter: clamp(16px, 3vw, 24px);
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --bg: #f8f5f0;
-  --surface: #fffcf7;
-  --fg: #33251f;
-  --muted: #705e54;
-  --border: #dfd2c6;
-  --accent: #c4552d;
+  --bg: #f7f7f4;
+  --surface: #ffffff;
+  --fg: #272522;
+  --muted: #696660;
+  --border: #e5e3de;
+  --accent: #b74118;
   /* Logo 保持原色；交互色使用同色系对比更强的色阶。 */
   --brand: #ed693c;
   --on-brand: #fff7e8;
@@ -19,13 +26,13 @@
   --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
 
-  --accent-strong: #ad401f;
+  --accent-strong: var(--accent);
   --accent-hover: #923416;
   --accent-active: #7b2b12;
-  --on-accent: #fff7e8;
-  --accent-tint: #fbe9dd;
-  --hover: #f1e8de;
-  --seg-bg: #ede3d8;
+  --on-accent: #fff;
+  --accent-tint: #ffede3;
+  --hover: #f5f4f1;
+  --seg-bg: #e5e3de;
   --success: #267151;
   --success-tint: #e8f1e7;
   --danger: #b62e49;
@@ -33,31 +40,26 @@
   --warn: #805a15;
   --block-shadow: 0 1px 2px rgb(66 42 32 / 0.06);
   --pop-shadow: 0 8px 28px rgb(66 42 32 / 0.15);
-  --frost: color-mix(in oklch, var(--surface) 82%, transparent);
-  --head-grad: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--fg) 3.5%, var(--surface)),
-    color-mix(in oklch, var(--fg) 1%, var(--surface))
-  );
+  --warn-tint: #fff2d9;
 }
 
 /* 深色：可可棕基底 + 暖色边框，成对重定义 */
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #201b18;
-  --surface: #2b2420;
-  --fg: #f5ebdd;
-  --muted: #c0aea0;
-  --border: #524238;
-  --accent: #ef916b;
+  --bg: #1b1918;
+  --surface: #262422;
+  --fg: #faf6f1;
+  --muted: #c1bbb4;
+  --border: #443f3a;
+  --accent: #ffab83;
 
-  --accent-strong: #f2a17c;
+  --accent-strong: var(--accent);
   --accent-hover: #ffb898;
   --accent-active: #e58f67;
   --on-accent: #2b1c15;
-  --accent-tint: #442d22;
-  --hover: #382e28;
-  --seg-bg: #251f1b;
+  --accent-tint: #4e3024;
+  --hover: #35302d;
+  --seg-bg: #383431;
   --success: #91c9a5;
   --success-tint: #24382b;
   --danger: #f698ac;
@@ -65,7 +67,7 @@ html[data-theme='dark'] {
   --warn: #e8c17b;
   --block-shadow: 0 1px 2px rgb(15 10 7 / 0.24);
   --pop-shadow: 0 8px 28px rgb(15 10 7 / 0.42);
-  --frost: color-mix(in oklch, var(--bg) 80%, transparent);
+  --warn-tint: #50371d;
 }
 
 /* ========== 两页共用的基础排版与全局规则 ========== */
@@ -87,8 +89,8 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.7; /* CJK 正文行高下限 */
+  font-size: var(--text-body);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   transition:
     background var(--motion-normal) ease,
@@ -125,7 +127,8 @@ a {
   *::after {
     --motion-fast: 0.01ms;
     --motion-normal: 0.01ms;
-    --motion-enter: 0.01ms;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

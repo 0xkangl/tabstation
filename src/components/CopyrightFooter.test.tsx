@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { CopyrightFooter } from './CopyrightFooter';
@@ -8,10 +7,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderFooter(props: { showOptions?: boolean } = {}) {
+function renderFooter() {
   return render(
     <I18nProvider language="zh-CN">
-      <CopyrightFooter {...props} />
+      <CopyrightFooter />
     </I18nProvider>,
   );
 }
@@ -41,17 +40,11 @@ describe('CopyrightFooter', () => {
     expect(link).toHaveAttribute('rel', 'noreferrer noopener');
   });
 
-  it('默认不渲染设置入口', () => {
+  it('页脚仅有品牌和公司两个链接，没有设置入口', () => {
     renderFooter();
 
-    expect(screen.queryByRole('button', { name: '设置' })).toBeNull();
-  });
-
-  it('showOptions 时点击设置打开设置页', async () => {
-    renderFooter({ showOptions: true });
-
-    await userEvent.click(screen.getByRole('button', { name: '设置' }));
-
-    expect(chrome.runtime.openOptionsPage).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('设置')).not.toBeInTheDocument();
   });
 });

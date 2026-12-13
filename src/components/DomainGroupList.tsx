@@ -5,7 +5,7 @@ import { useT } from '../i18n';
 import { groupByDomain } from '../lib/grouping';
 import { foldTabs } from '../lib/fold';
 import type { Settings } from '../lib/storage';
-import { Icon, letterBadgeHue } from './icons';
+import { Icon } from './icons';
 import type { MoveTarget } from './MoveMenu';
 import Favicon from './Favicon';
 import TabRow from './TabRow';
@@ -99,7 +99,7 @@ export default function DomainGroupList(props: DomainGroupListProps) {
     [domainGroups, dedupePreview, previewByTabId],
   );
 
-  const rows = (groupTabs: TabWithId[]) =>
+  const rows = (groupTabs: TabWithId[], groupHost: string) =>
     groupTabs.map((tab) => (
       <TabRow
         key={tab.id}
@@ -109,6 +109,7 @@ export default function DomainGroupList(props: DomainGroupListProps) {
         dupPreview={previewByTabId.get(tab.id)}
         draggable={false}
         subUrl
+        groupHost={groupHost}
         noFav
         registerRow={props.registerRow}
         onClose={props.onCloseTab}
@@ -144,13 +145,8 @@ export default function DomainGroupList(props: DomainGroupListProps) {
             foldTabs(g.tabs, visibleLimit, expandedKeys.has(foldKey), (tab) =>
               props.dupGroupByTabId.has(tab.id),
             );
-        const host = g.key.startsWith('#') ? g.key.slice(1) : g.key;
         return (
           <section className="win-block" key={g.key}>
-            <div
-              className="dom-strip"
-              style={{ background: `oklch(45% 0.11 ${letterBadgeHue(host)})` }}
-            />
             <div className="win-head">
               <span className="win-title">
                 {headFavicon(g.tabs, g.key)}
@@ -165,7 +161,7 @@ export default function DomainGroupList(props: DomainGroupListProps) {
               />
             </div>
             <ul className="tab-list">
-              {rows(fold.shown)}
+              {rows(fold.shown, g.key)}
               {fold.hiddenCount > 0 && (
                 <li className="more-row">
                   <button className="more-btn num" onClick={() => onToggleExpand(foldKey)}>

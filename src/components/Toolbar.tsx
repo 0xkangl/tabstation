@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useCallback, type RefObject } from 'react';
 import { useT } from '../i18n';
 import { Icon } from './icons';
 
@@ -29,16 +29,23 @@ export default function Toolbar({
   onDedupeHover,
 }: ToolbarProps) {
   const t = useT();
+  // 外部关闭最后一个重复页时，按钮直接卸载，浏览器未必派发 blur / mouseleave。
+  const dedupeRef = useCallback(
+    (button: HTMLButtonElement | null) => {
+      if (!button) onDedupeHover(false);
+    },
+    [onDedupeHover],
+  );
   return (
     <div className="control-wrap">
       <div className="control-bar">
         <div className="seg-group" role="group">
           <button className="seg" aria-pressed={mode === 'all'} onClick={() => onMode('all')}>
-            <Icon name="globe" size={13} />
+            <Icon name="globe" size={16} />
             {t('toolbar.modeAll')}
           </button>
           <button className="seg" aria-pressed={mode === 'window'} onClick={() => onMode('window')}>
-            <Icon name="win" size={13} />
+            <Icon name="win" size={16} />
             {t('toolbar.modeWindow')}
           </button>
           <button
@@ -46,14 +53,15 @@ export default function Toolbar({
             aria-pressed={mode === 'sessions'}
             onClick={() => onMode('sessions')}
           >
-            <Icon name="session" size={13} />
+            <Icon name="session" size={16} />
             {t('toolbar.modeSessions')}
           </button>
         </div>
         <div className="toolbar-search">
-          <Icon name="search" size={13} />
+          <Icon name="search" size={16} />
           <input
             type="search"
+            aria-keyshortcuts="/"
             value={search}
             aria-label={t('toolbar.search')}
             placeholder={t('toolbar.search')}
@@ -61,18 +69,22 @@ export default function Toolbar({
             ref={searchInputRef}
             onChange={(e) => onSearch(e.target.value)}
           />
+          {!search && <kbd aria-hidden="true">/</kbd>}
         </div>
         {/* 一键去重（spec §5.4）：仅有重复时出现；会话模式下不渲染；hover 预览、点击无确认执行 */}
         {mode !== 'sessions' && dedupeCloseCount > 0 && (
           <button
+            ref={dedupeRef}
             className="btn-dedupe"
             onMouseEnter={() => onDedupeHover(true)}
             onMouseLeave={() => onDedupeHover(false)}
+            onFocus={() => onDedupeHover(true)}
+            onBlur={() => onDedupeHover(false)}
             onClick={onDedupe}
           >
-            <Icon name="sparkle" size={13} />
-            {t('toolbar.dedupe')}
-            <span className="count num">−{dedupeCloseCount}</span>
+            <Icon name="sparkle" size={16} />
+            {t(search.trim() ? 'toolbar.globalDedupe' : 'toolbar.dedupe')} ·{' '}
+            {t('toolbar.closeCount', { n: dedupeCloseCount })}
           </button>
         )}
       </div>

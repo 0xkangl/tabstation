@@ -1,3 +1,4 @@
+import PageHeader from '../components/PageHeader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
@@ -77,19 +78,28 @@ const SEARCH_FOCUS_AREA_SELECTOR = [
 ].join(', ');
 
 export default function App() {
-  const [rawSettings] = useStorageState<Settings>('settings', DEFAULT_SETTINGS);
+  const [rawSettings, setSettings] = useStorageState<Settings>('settings', DEFAULT_SETTINGS);
   // 旧版本落盘数据可能缺新字段，读侧统一合并兜底
   const settings = mergeSettings(rawSettings);
   const language = resolveLanguage(settings.language, navigator.language);
 
   return (
     <I18nProvider language={language}>
-      <AppInner settings={settings} />
+      <AppInner
+        settings={settings}
+        saveTheme={(theme) => setSettings((prev) => ({ ...mergeSettings(prev), theme }))}
+      />
     </I18nProvider>
   );
 }
 
-function AppInner({ settings }: { settings: Settings }) {
+function AppInner({
+  settings,
+  saveTheme,
+}: {
+  settings: Settings;
+  saveTheme: (theme: Settings['theme']) => Promise<void>;
+}) {
   const { tabs, windows, currentWindowId } = useTabs();
   const t = useT();
   const language = useLanguage();
@@ -101,7 +111,7 @@ function AppInner({ settings }: { settings: Settings }) {
   const mode = pickedMode ?? settings.defaultView;
   const rowEls = useRef(new Map<number, HTMLElement>());
   const searchInputRef = useRef<HTMLInputElement>(null);
-  useTheme(settings.theme);
+  const theme = useTheme(settings.theme);
 
   useEffect(() => {
     let hadTextSelectionAtPointerDown = false;
@@ -118,9 +128,30 @@ function AppInner({ settings }: { settings: Settings }) {
       if (!target.matches(SEARCH_FOCUS_AREA_SELECTOR)) return;
       searchInputRef.current?.focus();
     };
+    const focusByKey = (event: KeyboardEvent) => {
+      if (
+        event.key !== '/' ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest('input,textarea,select'))
+      )
+        return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    document.addEventListener('keydown', focusByKey);
     document.addEventListener('pointerdown', rememberTextSelection);
     document.addEventListener('click', focusSearchOnBlankClick);
     return () => {
+      document.removeEventListener('keydown', focusByKey);
       document.removeEventListener('pointerdown', rememberTextSelection);
       document.removeEventListener('click', focusSearchOnBlankClick);
     };
@@ -136,13 +167,6 @@ function AppInner({ settings }: { settings: Settings }) {
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
-  }, []);
-
-  // 首屏进入动画只放一轮（设计稿 enter fadeUp），之后交给 view-switch
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    const id = window.setTimeout(() => setEntered(true), 600);
-    return () => window.clearTimeout(id);
   }, []);
 
   // 隐身范围 = 本扩展全部页面（管理页 + 设置页），前缀过滤（spec §3.2）
@@ -630,6 +654,12 @@ function AppInner({ settings }: { settings: Settings }) {
 
   return (
     <>
+      <PageHeader
+        page="manager"
+        theme={theme}
+        onTheme={(next) => void saveTheme(next).catch(() => showToast(t('settings.saveFailed')))}
+        onNavigate={() => chrome.runtime.openOptionsPage()}
+      />
       <Hero stats={stats} />
       <Toolbar
         mode={mode}
@@ -644,7 +674,7 @@ function AppInner({ settings }: { settings: Settings }) {
       {/* 稍后阅读为空 → 侧栏整个不渲染，主区满宽（spec §3.1） */}
       <div className={`layout${readLater.length === 0 ? ' no-aside' : ''}`}>
         {/* key 随模式变化 → 重挂载重放 viewIn 过场（设计稿 view-switch） */}
-        <main className="main view-switch" key={mode}>
+        <main className={pickedMode ? 'main view-switch' : 'main'} key={mode}>
           {noSearchResults ? (
             <div className="empty-all">
               <span className="icon">
@@ -693,7 +723,7 @@ function AppInner({ settings }: { settings: Settings }) {
             >
               {mode === 'window' ? (
                 <>
-                  <div className={entered ? 'win-flow' : 'win-flow enter'}>
+                  <div className="win-flow">
                     {previewWindows.map(({ window: w, tabs: winTabs }) => (
                       <WindowSection
                         key={w.id}
@@ -752,7 +782,7 @@ function AppInner({ settings }: { settings: Settings }) {
           </aside>
         )}
       </div>
-      <CopyrightFooter showOptions />
+      <CopyrightFooter />
       <Toast message={toast} />
     </>
   );

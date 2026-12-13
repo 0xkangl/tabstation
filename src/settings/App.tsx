@@ -1,3 +1,5 @@
+import PageHeader from '../components/PageHeader';
+import { openManager } from '../lib/open-manager';
 import { useEffect, useRef, useState } from 'react';
 import { CopyrightFooter } from '../components/CopyrightFooter';
 import { Icon } from '../components/icons';
@@ -25,13 +27,9 @@ export default function App() {
 function Mini({ kind }: { kind: 'light' | 'dark' | 'auto' }) {
   const pane = (variant: 'light' | 'dark') => (
     <span className={`mini-pane ${variant}`}>
-      <span className="mini-bar">
-        <span className="mini-dot" />
-        <span className="mini-dot" />
-        <span className="mini-dot" />
-      </span>
-      <span className="mini-row" />
-      <span className="mini-row" style={{ width: '60%' }} />
+      <span className="mini-bar" />
+      <span className="mini-column" />
+      <span className="mini-column" />
     </span>
   );
   if (kind === 'auto') {
@@ -53,7 +51,7 @@ function SettingsPage({
   setSettings: StorageWriter<Settings>;
 }) {
   const t = useT();
-  useTheme(settings.theme);
+  const theme = useTheme(settings.theme);
 
   // 反馈就近显示，只保留最近一次修改；存 key 以跟随语言即时切换。
   const [feedback, setFeedback] = useState<{
@@ -85,8 +83,34 @@ function SettingsPage({
       .catch(() => finish('settings.saveFailed'));
   };
 
-  // 左侧锚点导航：点击高亮
+  // 底部多个分区可能同时可见，优先保留刚刚点击的锚点。
   const [activeNav, setActiveNav] = useState<string>('appearance');
+  useEffect(() => {
+    const update = () => {
+      const anchor = location.hash.slice(1);
+      const bottom =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      const current = NAV_IDS.filter((id) => {
+        const section = document.getElementById(id);
+        return (
+          section &&
+          section.getBoundingClientRect().top <=
+            parseFloat(getComputedStyle(section).scrollMarginTop) + 2
+        );
+      }).at(-1);
+      const selected = document.getElementById(anchor);
+      if (bottom) {
+        setActiveNav(selected && selected.getBoundingClientRect().top >= 0 ? anchor : 'about');
+      } else setActiveNav(current ?? 'appearance');
+    };
+    window.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
 
   // 快捷键展示读实际绑定（spec §4），而非硬编码
   const [shortcut, setShortcut] = useState<string>('');
@@ -111,24 +135,19 @@ function SettingsPage({
 
   return (
     <>
-      <header className="topbar">
-        <span className="brand">
-          <span className="brand-mark">
-            <Icon name="logo" size={26} />
-          </span>
-          <span className="brand-name">Tab Station</span>
-          <span className="brand-ver num">v{version}</span>
-        </span>
-        <span className="topbar-spacer" />
-      </header>
-
+      <PageHeader
+        page="settings"
+        theme={theme}
+        onNavigate={openManager}
+        onTheme={(next) => save({ theme: next }, 'settings.themeSaved')}
+      />
       <div className="layout">
-        <nav className="side-nav">
+        <nav className="side-nav" aria-label={t('settings.title')}>
           {NAV_IDS.map((id) => (
             <a
               key={id}
               href={`#${id}`}
-              className={activeNav === id ? 'active' : undefined}
+              aria-current={activeNav === id ? 'location' : undefined}
               onClick={() => setActiveNav(id)}
             >
               {navLabel[id]}
@@ -144,34 +163,37 @@ function SettingsPage({
           <section className="group" id="appearance">
             <div className="group-head">
               <h2>{t('settings.navAppearance')}</h2>
-              <span className="save-feedback" role="status" aria-atomic="true">
+              <span
+                className="save-feedback"
+                data-error={feedback?.messageKey === 'settings.saveFailed'}
+                role="status"
+                aria-atomic="true"
+              >
                 {feedback?.group === 'appearance' ? t(feedback.messageKey) : null}
               </span>
               <p>{t('settings.appearanceDesc')}</p>
             </div>
-            <div className="group-card">
-              <div className="theme-options" role="group" aria-label={t('settings.navAppearance')}>
-                {(['light', 'dark', 'auto'] as const).map((kind) => (
-                  <button
-                    key={kind}
-                    className="theme-option"
-                    aria-pressed={settings.theme === kind}
-                    onClick={() => save({ theme: kind }, 'settings.themeSaved')}
-                  >
-                    <span className="theme-check">
-                      <Icon name="check" size={8} />
-                    </span>
-                    <Mini kind={kind} />
-                    <span className="theme-option-label">
-                      {kind === 'light'
-                        ? t('settings.themeLight')
-                        : kind === 'dark'
-                          ? t('settings.themeDark')
-                          : t('settings.themeAuto')}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            <div className="theme-options" role="group" aria-label={t('settings.navAppearance')}>
+              {(['light', 'dark', 'auto'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  className="theme-option"
+                  aria-pressed={settings.theme === kind}
+                  onClick={() => save({ theme: kind }, 'settings.themeSaved')}
+                >
+                  <span className="theme-check">
+                    <Icon name="check" size={8} />
+                  </span>
+                  <Mini kind={kind} />
+                  <span className="theme-option-label">
+                    {kind === 'light'
+                      ? t('settings.themeLight')
+                      : kind === 'dark'
+                        ? t('settings.themeDark')
+                        : t('settings.themeAuto')}
+                  </span>
+                </button>
+              ))}
             </div>
           </section>
 
@@ -179,7 +201,12 @@ function SettingsPage({
           <section className="group" id="behavior">
             <div className="group-head">
               <h2>{t('settings.navBehavior')}</h2>
-              <span className="save-feedback" role="status" aria-atomic="true">
+              <span
+                className="save-feedback"
+                data-error={feedback?.messageKey === 'settings.saveFailed'}
+                role="status"
+                aria-atomic="true"
+              >
                 {feedback?.group === 'behavior' ? t(feedback.messageKey) : null}
               </span>
             </div>
@@ -224,6 +251,7 @@ function SettingsPage({
                 <label className="switch-row setting-control">
                   <input
                     type="checkbox"
+                    aria-label={t('settings.closeWindowAfterSave')}
                     checked={settings.closeWindowAfterSave}
                     onChange={(e) => save({ closeWindowAfterSave: e.target.checked })}
                   />
@@ -296,7 +324,12 @@ function SettingsPage({
           <section className="group" id="language">
             <div className="group-head">
               <h2>{t('settings.navLanguage')}</h2>
-              <span className="save-feedback" role="status" aria-atomic="true">
+              <span
+                className="save-feedback"
+                data-error={feedback?.messageKey === 'settings.saveFailed'}
+                role="status"
+                aria-atomic="true"
+              >
                 {feedback?.group === 'language' ? t(feedback.messageKey) : null}
               </span>
             </div>

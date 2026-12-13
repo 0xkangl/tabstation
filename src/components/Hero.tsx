@@ -44,10 +44,10 @@ export default function Hero({ stats }: { stats: HeroStats }) {
   ];
 
   return (
-    <header className="hero">
+    <div className="hero">
       <div className="hero-main">
-        <div>
-          <div className="hero-greet">{t(greetKey(now.getHours()))}</div>
+        <div className="hero-heading">
+          <h1 className="hero-greet">{t(greetKey(now.getHours()))}</h1>
           <div className="hero-date num">{dateText}</div>
         </div>
         <div className="stats num">
@@ -59,6 +59,6 @@ export default function Hero({ stats }: { stats: HeroStats }) {
           ))}
         </div>
       </div>
-    </header>
+    </div>
   );
 }

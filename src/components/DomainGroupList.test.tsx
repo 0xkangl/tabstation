@@ -44,6 +44,18 @@ function renderList(over: Partial<React.ComponentProps<typeof DomainGroupList>> 
 }
 
 describe('DomainGroupList', () => {
+  it.each([
+    ['https://a.com/project?id=3#top', '/project?id=3#top'],
+    ['http://a.com/', '/'],
+    ['https://a.com:8443/path', 'a.com:8443/path'],
+    ['file:///folder/report.pdf', 'file:///folder/report.pdf'],
+    ['chrome://settings/', 'chrome://settings/'],
+  ])('域名副行只省略组头已有的主机名，完整地址可查看 %s', (url, subtitle) => {
+    renderList({ tabs: [makeTab({ url })] });
+
+    expect(screen.getByTitle(url).textContent).toBe(subtitle);
+  });
+
   it('按域名聚合为区块：注册域排序、特殊组文案', () => {
     renderList();
     const titles = [...document.querySelectorAll('.win-block .win-title')].map(

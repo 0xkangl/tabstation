@@ -78,11 +78,11 @@ describe('Toolbar', () => {
     expect(screen.queryByText(/一键去重/)).not.toBeInTheDocument();
   });
 
-  it('有重复时按钮带待关数 −N；hover 与点击回调', async () => {
+  it('有重复时按钮说明将关闭的页数；hover 与点击回调', async () => {
     const props = renderToolbar({ dedupeCloseCount: 3 });
     const btn = screen.getByText(/一键去重/).closest('button');
     if (!btn) throw new Error('去重按钮未找到');
-    expect(btn).toHaveTextContent('−3');
+    expect(btn).toHaveTextContent(/一键去重.*关闭 3 页/);
     await userEvent.hover(btn);
     expect(props.onDedupeHover).toHaveBeenCalledWith(true);
     await userEvent.click(btn);

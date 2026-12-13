@@ -19,6 +19,7 @@ export interface TabRowProps {
   subUrl?: boolean;
   /** 不显示行内 favicon（域名视图：图标仅在域名头，spec §5.1） */
   noFav?: boolean;
+  groupHost?: string;
   now: number;
   registerRow: (tabId: number, el: HTMLElement | null) => void;
   onClose: (tab: TabWithId) => void;
@@ -31,6 +32,14 @@ export interface TabRowProps {
   onDedupe?: (tab: TabWithId) => void;
 }
 
+// 仅省略组头已有的主机名。不同端口、特殊协议和未分组地址仍需辨认。
+function subtitle(url: string, groupHost?: string): string {
+  const text = url.replace(/^https?:\/\//i, '');
+  if (!groupHost || text === url) return text;
+  if (text === groupHost) return '/';
+  return text.startsWith(groupHost + '/') ? text.slice(groupHost.length) : text;
+}
+
 export default function TabRow({
   tab,
   dupCount,
@@ -38,6 +47,7 @@ export default function TabRow({
   draggable,
   subUrl,
   noFav,
+  groupHost,
   now,
   registerRow,
   onClose,
@@ -127,7 +137,7 @@ export default function TabRow({
             <span className="tab-title">{tab.title}</span>
             {tab.url && (
               <span className="tab-url" title={tab.url}>
-                {tab.url.replace(/^https?:\/\//i, '')}
+                {subtitle(tab.url, groupHost)}
               </span>
             )}
           </span>
@@ -161,7 +171,9 @@ export default function TabRow({
             <span className="dup-badge num">{t('dup.badge', { n: dupCount })}</span>
           ))}
         <span className="row-tail">
-          <span className="tab-time num">{timeText}</span>
+          <span className="tab-time num">
+            {dupPreview ? t(dupPreview === 'keep' ? 'dup.keep' : 'dup.close') : timeText}
+          </span>
           <span className="row-acts">
             {/* 稍后阅读仅 http(s)、非 pinned（沿用旧 spec §5.4） */}
             {onReadLater && !tab.pinned && /^https?:\/\//.test(tab.url ?? '') && (

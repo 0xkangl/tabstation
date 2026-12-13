@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," /><title>Tab Station · 设计预览</title>
+  <style>
+    :root {
+      --bg: #f7f7f4;
+      --paper: #fff;
+      --ink: #272522;
+      --sub: #696660;
+      --line: #e5e3de;
+      --accent: #b74118;
+      --soft: #ffede3;
+      --hover: #f5f4f1;
+      --good: #176748;
+      --bad: #ab2541;
+      --warn: #89500a;
+      --gold: #fff2d9;
+      --fast: 140ms;
+      --switch: 180ms;
+      --panel: 14px;
+      --control: 8px;
+      color-scheme: light;
+    }
+    :root.dark {
+      --bg: #1b1918;
+      --paper: #262422;
+      --ink: #faf6f1;
+      --sub: #c1bbb4;
+      --line: #443f3a;
+      --accent: #ffab83;
+      --soft: #4e3024;
+      --hover: #35302d;
+      --good: #82dfb0;
+      --bad: #ffa1ad;
+      --warn: #ffd393;
+      --gold: #50371d;
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      accent-color: var(--accent);
+    }
+    a,
+    button,
+    summary,
+    select {
+      cursor: pointer;
+    }
+    a,
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--sub);
+      background: none;
+      border: none;
+      padding: 0;
+      border-radius: var(--control);
+      transition:
+        background-color var(--fast),
+        color var(--fast);
+    }
+    button:hover,
+    a:hover,
+    summary:hover,
+    .item:hover {
+      background: var(--hover);
+      color: var(--ink);
+    }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .wrap {
+      width: min(1344px, 94%);
+      margin: auto;
+    }
+    header {
+      background: var(--paper);
+      position: relative;
+    }
+    header::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 1px;
+      background: color-mix(in srgb, var(--line) 65%, transparent);
+      pointer-events: none;
+    }
+    .bar,
+    .row,
+    .title,
+    .stats,
+    .actions,
+    summary,
+    .item,
+    .setting,
+    .modes,
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .bar {
+      min-height: 52px;
+    }
+    .brand {
+      font-size: 17px;
+      letter-spacing: -0.6px;
+      font-weight: 700;
+      gap: 9px;
+    }
+    #home {
+      grid-column: 1/-1;
+      justify-self: start;
+      min-height: 36px;
+      font-size: 13px;
+    }
+    .icon {
+      width: 36px;
+      height: 36px;
+    }
+    .end,
+    .stats,
+    .time {
+      margin-left: auto;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 26px;
+      letter-spacing: -0.6px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    small,
+    .time,
+    footer,
+    p,
+    .stats,
+    summary span:not(.mark) {
+      color: var(--sub);
+      font-size: 13px;
+    }
+    .title {
+      padding: 20px 0 16px;
+      gap: 16px;
+    }
+    .stats {
+      gap: 20px;
+    }
+    .stats b {
+      font-size: 16px;
+      color: var(--ink);
+      padding-right: 5px;
+    }
+    .actions {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg);
+      padding: 8px 0 16px;
+    }
+    .modes {
+      background: var(--line);
+      padding: 4px;
+      gap: 0;
+      border-radius: 11px;
+    }
+    .modes button {
+      padding: 0 16px;
+      height: 34px;
+      font-weight: 550;
+    }
+    button[aria-pressed='true'] {
+      background: var(--paper);
+      color: var(--accent);
+      box-shadow: 0 1px 3px #32180012;
+    }
+    .search,
+    select,
+    kbd {
+      background: var(--paper);
+      border-radius: var(--control);
+      border: 1px solid var(--line);
+      padding: 0 12px;
+      height: 40px;
+    }
+    .search {
+      flex: 1;
+      min-width: 0;
+      gap: 8px;
+      color: var(--sub);
+    }
+    .search:focus-within {
+      outline: 2px solid var(--accent);
+    }
+    .search input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: none;
+      color: var(--ink);
+    }
+    kbd {
+      font: inherit;
+      padding: 2px 7px;
+      height: auto;
+      color: var(--sub);
+    }
+    #clean {
+      height: 40px;
+      background: #b74118;
+      color: white;
+      padding: 0 16px;
+      font-weight: 600;
+    }
+    #clean:hover {
+      background: #963314;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 296px;
+      gap: 24px;
+      align-items: start;
+    }
+    #groups {
+      columns: 2 352px;
+      column-gap: 16px;
+    }
+    details,
+    .panel,
+    aside {
+      border: 1px solid var(--line);
+      border-radius: var(--panel);
+      background: var(--paper);
+      box-shadow: 0 2px 4px #39200004;
+    }
+    details {
+      break-inside: avoid;
+      margin: 0 0 16px;
+    }
+    summary {
+      padding: 0 16px;
+      height: 56px;
+      border-radius: 13px;
+      list-style: none;
+      gap: 10px;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary b {
+      font-size: 16px;
+    }
+    summary span:not(.mark) {
+      margin-left: auto;
+    }
+    summary svg {
+      color: var(--sub);
+    }
+    details:not([open]) summary svg:last-child {
+      transform: rotate(-90deg);
+    }
+    .list {
+      margin: 0 8px;
+      padding: 4px 0 8px;
+      border-top: 1px solid var(--line);
+    }
+    .item {
+      padding: 9px 10px;
+      gap: 10px;
+      border-radius: 8px;
+    }
+    .copy {
+      min-width: 0;
+      flex: 1;
+      font-weight: 500;
+    }
+    .copy div,
+    .copy small {
+      display: block;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .copy small {
+      font-weight: 400;
+      margin-top: 2px;
+    }
+    .flag {
+      font-size: 13px;
+      color: var(--warn);
+      background: var(--gold);
+      border-radius: 6px;
+      padding: 2px 7px;
+    }
+    .preview .flag {
+      background: transparent;
+      color: var(--good);
+    }
+    .preview .close .flag {
+      color: var(--bad);
+    }
+    .preview .close {
+      background: color-mix(in srgb, var(--bad) 8%, transparent);
+    }
+    aside {
+      padding: 16px 8px 10px;
+      background: color-mix(in srgb, var(--soft) 36%, var(--paper));
+    }
+    aside h2 {
+      padding: 0 8px 16px;
+      color: var(--ink);
+    }
+    aside h2 svg {
+      color: var(--accent);
+    }
+    aside .item {
+      align-items: start;
+      padding: 15px 8px;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .mark {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      color: white;
+      font: bold 15px system-ui;
+      flex: none;
+    }
+    aside .mark {
+      width: 20px;
+      height: 20px;
+      font-size: 13px;
+    }
+    aside .copy div {
+      white-space: normal;
+    }
+    footer {
+      text-align: center;
+      padding: 28px 0;
+    }
+    footer button {
+      text-decoration: underline;
+    }
+    #settings {
+      max-width: 990px;
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 16px 48px;
+      align-items: start;
+      padding-top: 16px;
+    }
+    nav {
+      position: sticky;
+      top: 24px;
+      display: grid;
+      gap: 4px;
+    }
+    nav a {
+      justify-content: start;
+      padding: 10px 14px;
+      gap: 12px;
+    }
+    nav .active,
+    [aria-checked='true'] {
+      color: var(--accent);
+      background: var(--soft);
+      font-weight: 600;
+    }
+    section {
+      margin-top: 28px;
+      scroll-margin: 24px;
+    }
+    section h2 {
+      margin-bottom: 10px;
+    }
+    section h2 small {
+      font-weight: 400;
+    }
+    .setting {
+      padding: 18px 20px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .setting + .setting {
+      border-top: 1px solid var(--line);
+    }
+    .setting p,
+    main > p {
+      margin-top: 4px;
+    }
+    .setting label {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    select {
+      height: 36px;
+      max-width: 100%;
+    }
+    #themes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    #themes button {
+      padding: 8px 8px 12px;
+      display: grid;
+      justify-content: stretch;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    #themes button[aria-pressed='true'] {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+      color: var(--accent);
+    }
+    .mini {
+      display: flex;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .pane {
+      flex: 1;
+      display: grid;
+      gap: 6px;
+      padding: 12px;
+      grid-template-columns: 2fr 1fr;
+      background: #efeee9;
+      --tile: white;
+      --bar: #dad7d0;
+    }
+    .night {
+      background: #211f1e;
+      --tile: #383431;
+      --bar: #635e57;
+    }
+    .pane:before {
+      content: '';
+      grid-column: 1/-1;
+      background: linear-gradient(90deg, #ed693c 25%, var(--tile) 25%);
+      height: 10px;
+      border-radius: 3px;
+    }
+    .pane i {
+      height: 50px;
+      border-radius: 4px;
+      border: 6px solid var(--tile);
+      background: repeating-linear-gradient(var(--bar) 0 4px, var(--tile) 4px 11px);
+    }
+    .switch {
+      appearance: none;
+      width: 42px;
+      padding: 3px;
+      background: var(--sub);
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .switch:before {
+      content: '';
+      display: block;
+      background: white;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      transition: transform var(--fast);
+    }
+    .switch:checked {
+      background: var(--accent);
+    }
+    .switch:checked:before {
+      transform: translateX(18px);
+    }
+    #feedback {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 10px;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 10px 18px;
+      white-space: nowrap;
+      z-index: 4;
+    }
+    #feedback:empty {
+      display: none;
+    }
+    @keyframes reveal {
+      from {
+        opacity: 0.55;
+      }
+    }
+    .reveal {
+      animation: reveal var(--switch) ease-out;
+    }
+    @media (max-width: 1070px) {
+      .board {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        min-width: 0;
+      }
+      .stats {
+        gap: 10px;
+      }
+      .board > * {
+        min-width: 0;
+      }
+    }
+    @media (max-width: 860px) {
+      .title {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 16px 0 8px;
+      }
+      .stats {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .actions {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .modes {
+        width: 100%;
+      }
+      .modes button {
+        flex: 1;
+        padding: 0 4px;
+      }
+      .bar {
+        gap: 4px;
+      }
+      #settings {
+        display: block;
+        padding-top: 0;
+      }
+      nav {
+        display: flex;
+        top: 0;
+        z-index: 1;
+        background: var(--bg);
+        padding: 10px 0 16px;
+        justify-content: space-between;
+      }
+      nav a {
+        padding: 8px;
+      }
+      section {
+        scroll-margin-top: 72px;
+      }
+    }
+    @media (max-width: 620px) {
+      .brand {
+        font-size: 16px;
+      }
+      .brand img {
+        width: 24px;
+        height: 24px;
+      }
+      .bar {
+        min-height: 48px;
+      }
+    }
+    @media (max-width: 600px) {
+      .wrap {
+        width: calc(100% - 28px);
+      }
+      nav svg,
+      .title > small,
+      kbd.hint,
+      .modes svg,
+      .bar button svg + span {
+        display: none;
+      }
+      .stats {
+        gap: 4px;
+      }
+      .stats b {
+        font-size: 14px;
+        padding-right: 2px;
+      }
+      .stats span {
+        font-size: 13px;
+      }
+      .actions {
+        padding-bottom: 12px;
+      }
+      .search,
+      #clean {
+        padding: 0 8px;
+        font-size: 13px;
+      }
+      .item {
+        gap: 6px;
+        padding: 9px 6px;
+      }
+      .setting {
+        padding: 14px;
+      }
+      .setting select {
+        width: 100%;
+      }
+      #themes {
+        gap: 8px;
+      }
+      #themes button {
+        padding: 5px;
+        font-size: 13px;
+      }
+      .pane {
+        padding: 5px;
+        gap: 3px;
+      }
+      .pane i {
+        border-width: 3px;
+      }
+      .auto .pane {
+        grid-template-columns: 1fr;
+      }
+      .auto i + i {
+        display: none;
+      }
+      #themes button span {
+        gap: 4px;
+      }
+      #themes button svg {
+        width: 14px;
+      }
+      h1 {
+        font-size: 23px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *:before {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+  <header>
+    <div class="bar wrap">
+      <div class="brand">
+        <img
+          width="26"
+          height="26"
+          alt=""
+          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAAAYAAAAGAAB/kyyIAAAAHdElNRQfqCw0XJh+pDkCsAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTEzVDIzOjM4OjMxKzAwOjAwnO96HAAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0xM1QyMzozODozMSswMDowMO2ywqAAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMTNUMjM6Mzg6MzErMDA6MDC6p+N/AAAAXGlUWHRzdmc6Y29tbWVudAAAAAAAIOagh+etvuaIkCBU77ya5pqW5qmZ5bqVICsg5aW25rK555m95qCH562+77yM5ZCE5bC65a+45YWx55So5ZCM5LiA5Yeg5L2V44CCIH759yQAAAQFSURBVGje7ZpPaBxVHMc/781sEpuUNInZpo2pK4r2qAcPwZVUEGwrHgS14NGD0LOCp54KxdKieLEgtogHQYqCFaxgoIKlRXvwIIJQD9JEko3dJM3+SSe77z0Pb9buzG5mdtdkJ4H9wIPdnd/+5vt98+a9t/NbgU/+ZJY6+oHngdeALHAIGAIE3cEAZWAeuAl8BVwDSrWAsQvXoSYoJP5p4F3gODDSJcFxFIBZ4Dxwo96ECIl/AzgLZJJWvAmLwCngEqAB3JD4j4GxpFVGMAF8CEjgE/wXYIfN2R0uvsYQcBqYqRnox475TNLK2iANvAcMS+xsczxpRR1wBDgmsVPlTplt2uEh4ITEzvO7lWmJXaR2K2kXe1dHY4xd8hyXwGKslW1ChmKFH1uHqoLRoVgN0rGtIdbPE40IKWouXo6mGcgexZmYehAuQJcKbPxyjcrt3/6LdQ4cYuC5l5Cj+wNp9Noy3o0fqN65bYUZg5s5TP/0i8i99begQeVzeNe/R+XmY024xJFKseflN+l79gXbKwH/glTmKQqfnkEtzCEG97Ln1bdIHX6maaxzMEPx4vvo1TxydJzB19/GmXqiITYlBM7YBMXPP8B45cg+lkRhDHJwGPfRJ0HrB0Om1lQVOZrGOZjBaIUceRh38rHGOD/WmZhCjh/AaIWTnsRJP2KHS5N4Z+px5L6xxo5oywCAlLaxSSIhEP54F9KJvuRC2Biw90hkqLDnjdbfgoGWMF36zrYZSI6eAUu3fqh1YsDomJnAYLRq/8xax53YxsT0TbQBITClAtW///JXTBlsjoteW0EtztlZo0WEEKi7C6jlJTsbNeR1UIvz6LUV4hzELmRmw2P9uy8w6yWc/ZOBhKZcxPt5FrVwJ7hFiHeAzi9R/voiA9mjiKF9wYuznOP+j99iysUtWImFQC3OUfryAqKvL2hAVaGy0cqepSmVP36l8ufvCDdV32WYSsUucC3kjTfgm8BojLcePtCxePt1CaqKUZWO87ZmoD7xttB53t46kDQ9A0nTM5A0PQNJ0zNQj4nbIhtjt+c70oAQ6Ht5+yzH2WTrnc+h7uba27nG0OZeKNqAKa5R/uYzBmZeQY6MBw7rwgreT1fRq//8vw1g+LT5k1nNVu7SjAHHRaT6gh9XK1Dd2NLeB3sFysDg1nWJAK38J2qBA1suHjASW8rcBkSobQt5ia3D7lZuSWwRuZC0kg7wgMsSWwGfTVpNB9wErkhs+f48toi8W1gFzuHfA2DL96eAYtLKWsADzgBXIbgSXwLeAZaSVhjBKrajP8J/vN3szx4z2CLyEWwpcyfgYcf8OWzPG/D/7FGLCJkYBo4BJ4BpbGW8209wDZAHbgGXgSv+e2riAf4FlgxbX2iI7LsAAAAASUVORK5CYII="
+        />Tab Station
+      </div>
+      <span id="settings-label" hidden>/　设置</span>
+      <button class="icon end" id="theme"></button>
+      <a class="icon" href="#appearance" id="prefs" aria-label="设置" title="设置"
+        ><svg aria-hidden="true" viewBox="0 0 24 24">
+          <path
+            d="M10.3 2h3.4l.6 2.4 1.6.7L18 3.8l2.2 2.2-1.3 2.1.7 1.6 2.4.6v3.4l-2.4.6-.7 1.6 1.3 2.1-2.2 2.2-2.1-1.3-1.6.7-.6 2.4h-3.4l-.6-2.4-1.6-.7L6 20.2 3.8 18l1.3-2.1-.7-1.6-2.4-.6v-3.4l2.4-.6.7-1.6L3.8 6 6 3.8l2.1 1.3 1.6-.7Z"
+          />
+          <circle cx="12" cy="12" r="3.4" /></svg
+      ></a>
+    </div>
+  </header>
+  <div id="manager" class="wrap">
+    <div class="title">
+      <h1 id="greet"></h1>
+      <small id="date"></small>
+      <div class="stats"></div>
+    </div>
+    <div class="actions">
+      <div class="modes"></div>
+      <label class="row search"
+        ><input type="search" placeholder="搜索标题或网址" aria-label="搜索标题或网址" /><kbd
+          class="hint"
+          >/</kbd
+        ></label
+      >
+      <button id="clean"></button>
+    </div>
+    <div class="board">
+      <main id="groups"></main>
+      <aside></aside>
+    </div>
+  </div>
+  <div id="settings" class="wrap" hidden>
+    <a href="#manager" id="home"
+      ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg
+      >返回标签管理</a
+    >
+    <nav></nav>
+    <main>
+      <h1>设置</h1>
+      <p>此处仅预览效果，不会更改浏览器设置。</p>
+      <section id="appearance">
+        <h2 class="row">外观 <small>两页共用同一主题</small></h2>
+        <div id="themes"></div>
+      </section>
+      <section id="behavior">
+        <h2>行为</h2>
+        <div class="panel">
+          <div class="setting">
+            <div>
+              <b>管理页打开方式</b>
+              <p>再次打开时，优先切换到已有的管理页。</p>
+            </div>
+            <div class="row">
+              <label><input type="radio" name="scope" checked />全局共用</label
+              ><label><input type="radio" name="scope" />每窗口一个</label>
+            </div>
+          </div>
+          <label class="setting"
+            ><span
+              ><b>保存后关闭窗口</b
+              ><small style="display: block">保存成功后，关闭该窗口的全部标签页。</small></span
+            ><input class="switch" type="checkbox" role="switch"
+          /></label>
+          <label class="setting"
+            >默认视图<select id="initial">
+              <option>全部模式</option>
+              <option>窗口模式</option>
+            </select></label
+          >
+          <label class="setting"
+            >新窗口默认行为<select>
+              <option>随当前窗口尺寸</option>
+              <option>全屏</option>
+            </select></label
+          >
+          <label class="setting"
+            >每个区块默认展示条数<select>
+              <option>8 条</option>
+              <option selected>12 条</option>
+              <option>16 条</option>
+              <option>全部显示</option>
+            </select></label
+          >
+        </div>
+      </section>
+      <section id="language">
+        <h2>语言</h2>
+        <label class="panel setting"
+          >界面语言<select>
+            <option>跟随浏览器</option>
+            <option>简体中文</option>
+            <option>English</option>
+            <option>Русский</option>
+            <option>한국어</option>
+            <option>日本語</option>
+            <option>Français</option>
+          </select></label
+        >
+      </section>
+      <section id="shortcuts">
+        <h2>快捷键</h2>
+        <div class="panel setting">
+          <div>
+            打开管理页
+            <p>示例绑定，可在 Chrome 扩展程序快捷键中修改。</p>
+          </div>
+          <div class="row"><kbd>⌘</kbd><kbd>Shift</kbd><kbd>E</kbd></div>
+        </div>
+      </section>
+      <section id="about">
+        <h2>关于</h2>
+        <div class="panel setting"><b>Tab Station</b><small>v0.4.0</small></div>
+      </section>
+    </main>
+  </div>
+  <footer>
+    Tab Station · 设计预览，仅使用示例数据　<button onclick="location.reload()">重置预览</button>
+  </footer>
+  <div id="feedback" role="status"></div>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const paths = {
+      moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+      sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+      search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+      grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      win: 'M3 4h18v16H3zM3 9h18M6 6.5h.1',
+      folder: 'M2 5h7l2 3h11v12H2Z',
+      down: 'M6 9l6 6 6-6',
+      book: 'M5 3h14v18l-7-5-7 5Z',
+      check: 'M4 12l5 5L20 6',
+      clean: 'M8 8h12v13H8zM4 16H3V3h12v1',
+      gear: 'M3 6h5m4 0h9M3 18h9m4 0h5M8 4h4v4H8zM12 16h4v4h-4z',
+      lang: 'M3 5h12M9 2v3M5 8l7 7M13 5Q10 15 3 17M12 21l5-12 5 12M14 17h6',
+      key: 'M2 5h20v14H2zM6 10h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8',
+      info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.2',
+    };
+    const icon = (name) =>
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
+    const sites = [
+      [
+        'figma.com',
+        '#804bdd',
+        'F',
+        ['Tab Station · 设计系统', 'design/Tab-Station'],
+        ['图标库与组件规范', 'design/Components'],
+        ['工作台改版 · 交互原型', 'proto/Workspace'],
+        ['Tab Station · 设计系统', 'design/Tab-Station'],
+      ],
+      [
+        'developer.chrome.com',
+        '#256ac6',
+        'C',
+        ['Chrome 扩展开发文档', 'docs/extensions'],
+        ['Manifest V3 迁移指南', 'docs/extensions/develop/migrate'],
+        ['标签页 API 参考', 'docs/extensions/reference/api/tabs'],
+      ],
+      [
+        'github.com',
+        '#28282b',
+        'GH',
+        ['Tab Station · 项目首页', 'changyetech/tabstation'],
+        ['管理页搜索优化 · Issue #42', 'changyetech/tabstation/issues/42'],
+        ['Tab Station · 项目首页', 'changyetech/tabstation'],
+        ['版本记录 · Releases', 'changyetech/tabstation/releases'],
+      ],
+      [
+        'notion.so',
+        '#494641',
+        'N',
+        ['十二月产品计划', 'team/december'],
+        ['用户访谈记录', 'research/interviews'],
+        ['每周设计评审', 'design/weekly'],
+      ],
+      [
+        'react.dev',
+        '#087c92',
+        'R',
+        ['使用 Hook 管理状态', 'learn/managing-state'],
+        ['响应事件', 'learn/responding-to-events'],
+      ],
+      [
+        'linear.app',
+        '#6157cd',
+        'L',
+        ['开发进度 · 本周', 'team/current'],
+        ['待处理反馈', 'team/backlog'],
+      ],
+    ];
+    const reading = [
+      ['A', '#db6236', '设计更易用的浏览器扩展', 'alistapart.com', '1 小时前'],
+      ['M', '#222', 'CSS Grid 布局指南', 'developer.mozilla.org', '昨天'],
+      ['R', '#087c92', '深入理解 React 渲染', 'react.dev', '昨天'],
+      ['W', '#3271bf', 'Web 无障碍设计基础', 'w3.org', '周五'],
+      ['S', '#267358', '设计系统中的颜色与层级', 'spectrum.adobe.com', '周四'],
+    ];
+    const mark = (letter, color) =>
+      '<span class="mark" style="background:' + color + '">' + letter + '</span>';
+    const copy = (title, url) =>
+      '<div class="copy" title="' +
+      title +
+      ' · ' +
+      url +
+      '"><div>' +
+      title +
+      '</div><small>' +
+      url +
+      '</small></div>';
+    $('aside').innerHTML =
+      '<h2 class="row">' +
+      icon('book') +
+      '稍后阅读<small class="end">5 条</small></h2>' +
+      reading
+        .map(
+          ([l, c, t, u, time]) =>
+            '<div class="item">' + mark(l, c) + copy(t, u + ' · ' + time) + '</div>',
+        )
+        .join('');
+    $('.search').insertAdjacentHTML('afterbegin', icon('search'));
+    const now = new Date();
+    $('#greet').textContent =
+      now.getHours() < 6
+        ? '夜深了'
+        : now.getHours() < 12
+          ? '上午好'
+          : now.getHours() < 14
+            ? '中午好'
+            : now.getHours() < 18
+              ? '下午好'
+              : '晚上好';
+    $('#date').textContent = now.toLocaleDateString('zh-CN', {
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+    });
+    let mode = 0,
+      cleaned = false,
+      timer;
+    const search = $('.search input'),
+      clean = $('#clean'),
+      groups = $('#groups');
+    function notify(message) {
+      clearTimeout(timer);
+      $('#feedback').textContent = message;
+      timer = setTimeout(() => ($('#feedback').textContent = ''), 2200);
+    }
+    const all = sites.flatMap(([host, color, letter, ...pages], site) =>
+      pages.map(([title, path], i) => ({
+        host,
+        color,
+        letter,
+        title,
+        path,
+        site,
+        win: i % 3,
+        time: ['刚刚', '8 分钟', '26 分钟', '1 小时'][i],
+        dup:
+          (site === 0 || site === 2) && i === 0
+            ? '保留'
+            : (site === 0 && i === 3) || (site === 2 && i === 2)
+              ? '关闭'
+              : '',
+      })),
+    );
+    const saved = [
+      ['产品设计', [0, 1, 2, 11]],
+      ['扩展开发', [4, 5, 6, 7, 14]],
+      ['每周回顾', [12, 13, 16]],
+    ];
+    function tab(item) {
+      const { title, path, host, time, dup, letter, color } = item;
+      const flag =
+        dup && !cleaned && mode !== 2
+          ? '<span class="flag" data-state="' + dup + '">×2</span>'
+          : '';
+      return (
+        '<div class="item ' +
+        (dup === '关闭' ? 'close' : '') +
+        '">' +
+        (mode ? mark(letter, color) : '') +
+        copy(title, mode ? host + '/' + path : '/' + path) +
+        flag +
+        '<span class="time">' +
+        (mode === 2 ? '' : time) +
+        '</span></div>'
+      );
+    }
+    function render() {
+      const query = search.value.trim().toLowerCase();
+      const tabs = all.filter((t) => !cleaned || t.dup !== '关闭');
+      const match = (t) => (t.title + ' ' + t.host + '/' + t.path).toLowerCase().includes(query);
+      const data =
+        mode === 0
+          ? sites.map(([host, color, letter], i) => [
+              host,
+              mark(letter, color),
+              tabs.filter((t) => t.site === i),
+            ])
+          : mode === 1
+            ? ['窗口 1 · 当前', '窗口 2', '窗口 3'].map((name, i) => [
+                name,
+                icon('win'),
+                tabs.filter((t) => t.win === i),
+              ])
+            : saved.map(([name, ids]) => [name, icon('folder'), ids.map((i) => all[i])]);
+      groups.innerHTML =
+        data
+          .map(([name, logo, rows]) => {
+            const shown =
+              mode === 2
+                ? name.includes(query) || rows.some(match)
+                  ? rows
+                  : []
+                : rows.filter(match);
+            return shown.length
+              ? '<details open><summary>' +
+                  logo +
+                  '<b>' +
+                  name +
+                  '</b><span>' +
+                  shown.length +
+                  ' 页</span>' +
+                  icon('down') +
+                  '</summary><div class="list">' +
+                  shown.map(tab).join('') +
+                  '</div></details>'
+              : '';
+          })
+          .join('') || '<p>没有匹配结果，试试其他标题或网址。</p>';
+      $('.stats').innerHTML = ['窗口', '标签页', '域名', '组重复', '待读']
+        .map(
+          (label, i) =>
+            '<span><b>' + [3, tabs.length, 6, cleaned ? 0 : 2, 5][i] + '</b>' + label + '</span>',
+        )
+        .join('');
+      clean.hidden = cleaned || mode === 2;
+      clean.innerHTML = icon('clean') + (query ? '全局去重' : '去重') + ' · 关闭 2 页';
+      document
+        .querySelectorAll('.modes button')
+        .forEach((b, i) => b.setAttribute('aria-pressed', i === mode));
+    }
+    function selectMode(i) {
+      mode = i;
+      render();
+      groups.classList.remove('reveal');
+      requestAnimationFrame(() => groups.classList.add('reveal'));
+    }
+    ['全部模式', '窗口模式', '已保存窗口'].forEach((label, i) => {
+      const button = document.createElement('button');
+      button.innerHTML = icon(['grid', 'win', 'folder'][i]) + label;
+      button.onclick = () => selectMode(i);
+      $('.modes').append(button);
+    });
+    search.oninput = render;
+    document.addEventListener('keydown', (e) => {
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !$('#manager').hidden &&
+        document.activeElement !== search
+      ) {
+        e.preventDefault();
+        search.focus();
+      }
+    });
+    function preview() {
+      const active = clean.matches(':hover,:focus-visible') && !clean.hidden;
+      groups.classList.toggle('preview', active);
+      groups
+        .querySelectorAll('.flag')
+        .forEach((el) => (el.textContent = active ? el.dataset.state : '×2'));
+    }
+    for (const event of ['mouseenter', 'mouseleave', 'focus', 'blur'])
+      clean.addEventListener(event, preview);
+    clean.onclick = () => {
+      cleaned = true;
+      render();
+      preview();
+      notify('已移除 2 个重复示例，刷新可还原');
+    };
+    const system = matchMedia('(prefers-color-scheme: dark)');
+    let choice = 2;
+    function theme(i) {
+      choice = i;
+      const dark = i === 1 || (i === 2 && system.matches);
+      document.documentElement.classList.toggle('dark', dark);
+      $('#theme').innerHTML = icon(dark ? 'sun' : 'moon');
+      $('#theme').title = dark ? '切换至浅色' : '切换至深色';
+      $('#theme').onclick = () => theme(dark ? 0 : 1);
+      const pane = (night) => '<span class="pane ' + night + '"><i></i><i></i></span>';
+      $('#themes').innerHTML = ['浅色', '深色', '跟随系统']
+        .map(
+          (label, j) =>
+            '<button aria-pressed="' +
+            (j === i) +
+            '"><span class="mini ' +
+            (j === 2 ? 'auto' : '') +
+            '">' +
+            (j === 0 ? pane('') : j === 1 ? pane('night') : pane('') + pane('night')) +
+            '</span><span class="row" style="justify-content:center">' +
+            (i === j ? icon('check') : '') +
+            label +
+            '</span></button>',
+        )
+        .join('');
+      document.querySelectorAll('#themes button').forEach(
+        (btn, j) =>
+          (btn.onclick = () => {
+            theme(j);
+            $('#themes button[aria-pressed=true]').focus();
+            notify('两页主题已同步');
+          }),
+      );
+    }
+    system.onchange = () => {
+      if (choice === 2) theme(2);
+    };
+    $('#settings').onchange = (e) =>
+      notify(e.target.closest('#language') ? '仅展示选项，预览使用简体中文' : '已选择，仅供预览');
+    $('#initial').onchange = (e) => selectMode(e.target.selectedIndex);
+    const sections = [...document.querySelectorAll('section')];
+    $('nav').innerHTML = sections
+      .map(
+        (s, i) =>
+          '<a href="#' +
+          s.id +
+          '">' +
+          icon(['sun', 'gear', 'lang', 'key', 'info'][i]) +
+          s.querySelector('h2').firstChild.textContent +
+          '</a>',
+      )
+      .join('');
+    function highlight() {
+      if ($('#settings').hidden) return;
+      const bottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      let index = sections.findLastIndex((s) => s.getBoundingClientRect().top <= 110);
+      if (bottom && scrollY > 0) {
+        const anchor = sections.findIndex((s) => '#' + s.id === location.hash);
+        index = anchor >= 2 ? anchor : sections.length - 1;
+      }
+      document
+        .querySelectorAll('nav a')
+        .forEach((a, i) => a.classList.toggle('active', i === Math.max(index, 0)));
+    }
+    function route() {
+      $('#feedback').textContent = '';
+      const target = sections.find((s) => '#' + s.id === location.hash);
+      $('#manager').hidden = !!target;
+      $('#settings').hidden = !target;
+      $('#settings-label').hidden = !target;
+      $('#prefs').hidden = !!target;
+      if (!target || target === sections[0]) scrollTo(0, 0);
+      else target.scrollIntoView();
+      highlight();
+    }
+    document.querySelectorAll('a').forEach(
+      (link) =>
+        (link.onclick = (event) => {
+          if (link.hash === location.hash) {
+            event.preventDefault();
+            route();
+          }
+        }),
+    );
+    window.onhashchange = route;
+    window.onscroll = highlight;
+    render();
+    theme(choice);
+    route();
+  </script>
+</html>

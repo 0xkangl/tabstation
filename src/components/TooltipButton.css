@@ -9,6 +9,6 @@
   background: var(--fg);
   color: var(--bg);
   box-shadow: var(--pop-shadow);
-  font: 12px/1.4 var(--font-body);
+  font: var(--text-small)/1.4 var(--font-body);
   overflow-wrap: anywhere;
 }

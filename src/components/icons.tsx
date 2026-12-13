@@ -3,6 +3,10 @@ import type { ReactElement } from 'react';
 // 全套 monoline 图标：1.7px 描边、currentColor
 
 export type IconName =
+  | 'sun'
+  | 'moon'
+  | 'gear'
+  | 'arrowLeft'
   | 'logo'
   | 'bookClock'
   | 'bookAdd'
@@ -67,6 +71,17 @@ const STROKE_PATHS: Record<
   Exclude<IconName, 'check' | 'logo' | 'win' | 'winNew' | 'globe' | 'session' | 'search' | 'move'>,
   ReactElement
 > = {
+  sun: (
+    <path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1" />
+  ),
+  moon: <path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z" />,
+  arrowLeft: <path d="M20 12H4m7-7-7 7 7 7" />,
+  gear: (
+    <>
+      <path d="M10.3 2h3.4l.6 2.4 1.6.7L18 3.8l2.2 2.2-1.3 2.1.7 1.6 2.4.6v3.4l-2.4.6-.7 1.6 1.3 2.1-2.2 2.2-2.1-1.3-1.6.7-.6 2.4h-3.4l-.6-2.4-1.6-.7L6 20.2 3.8 18l1.3-2.1-.7-1.6-2.4-.6v-3.4l2.4-.6.7-1.6L3.8 6 6 3.8l2.1 1.3 1.6-.7Z" />
+      <circle cx="12" cy="12" r="3.4" />
+    </>
+  ),
   bookClock: (
     <>
       <path d="M13 3.5H8a2 2 0 0 0-2 2V21l4.5-3 2 1.33" />
