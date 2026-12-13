@@ -70,6 +70,7 @@
   "toast.sessionSaved": "ウィンドウ {n} を保存しました",
   "toast.sessionSavedClosed": "ウィンドウ {n} を保存して閉じました",
   "toast.newWindow": "新しいウィンドウを作成しました",
+  "toast.windowChanged": "ウィンドウの内容が変わったため、閉じませんでした。",
   "toast.operationFailed": "操作に失敗しました。もう一度お試しください。",
   "settings.title": "設定",
   "settings.pageSub": "変更はすぐに保存・適用されます。確認操作は不要です。",

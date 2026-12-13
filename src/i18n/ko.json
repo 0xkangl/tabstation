@@ -70,6 +70,7 @@
   "toast.sessionSaved": "창 {n}을(를) 저장했어요",
   "toast.sessionSavedClosed": "창 {n}을(를) 저장하고 닫았어요",
   "toast.newWindow": "새 창을 만들었어요",
+  "toast.windowChanged": "창 내용이 변경되어 닫지 않았습니다.",
   "toast.operationFailed": "작업에 실패했어요. 다시 시도하세요.",
   "settings.title": "설정",
   "settings.pageSub": "모든 변경 사항은 확인 없이 즉시 저장되고 적용돼요.",

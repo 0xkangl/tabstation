@@ -1,5 +1,5 @@
 import TooltipButton from './TooltipButton';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
 import { Icon } from './icons';
@@ -11,6 +11,20 @@ export interface MoveTarget {
   tabCount: number;
 }
 
+export const MoveTargetsContext = createContext<MoveTarget[]>([]);
+
+export function RowMoveMenu({
+  windowId,
+  onPick,
+}: {
+  windowId: number;
+  onPick: (t: MoveTarget) => void;
+}) {
+  const targets = useContext(MoveTargetsContext);
+  if (!targets.length || (targets.length === 1 && targets[0].windowId === windowId)) return null;
+  return <MoveMenu targets={targets} sourceWindowId={windowId} onPick={onPick} />;
+}
+
 type AnchorRect = Pick<DOMRect, 'top' | 'bottom' | 'right'>;
 type PopoverPosition = { top: number; right: number; maxHeight: number; overflowY: 'auto' };
 
@@ -19,9 +33,11 @@ const VIEWPORT_MARGIN_PX = 8;
 
 export default function MoveMenu({
   targets,
+  sourceWindowId,
   onPick,
 }: {
   targets: MoveTarget[];
+  sourceWindowId?: number;
   onPick: (t: MoveTarget) => void;
 }) {
   const t = useT();
@@ -89,7 +105,7 @@ export default function MoveMenu({
       window.removeEventListener('resize', positionPopover);
       window.removeEventListener('scroll', positionPopover, true);
     };
-  }, [open, anchorRect]);
+  }, [open, anchorRect, targets]);
 
   const openPopover = (trigger: HTMLButtonElement) => {
     const rect = trigger.getBoundingClientRect();
@@ -125,21 +141,23 @@ export default function MoveMenu({
             }
           >
             <li className="popover-label">{t('move.title')}</li>
-            {targets.map((target) => (
-              <li key={target.windowId}>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setOpen(false);
-                    onPick(target);
-                  }}
-                >
-                  <Icon name="win" size={13} />
-                  {target.label}
-                  <span className="sub num">{t('window.tabCount', { n: target.tabCount })}</span>
-                </button>
-              </li>
-            ))}
+            {targets
+              .filter((target) => target.windowId !== sourceWindowId)
+              .map((target) => (
+                <li key={target.windowId}>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpen(false);
+                      onPick(target);
+                    }}
+                  >
+                    <Icon name="win" size={13} />
+                    {target.label}
+                    <span className="sub num">{t('window.tabCount', { n: target.tabCount })}</span>
+                  </button>
+                </li>
+              ))}
           </ul>,
           document.body,
         )}

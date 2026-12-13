@@ -63,12 +63,19 @@ function translatorFor(settings: Partial<Settings> | undefined) {
 // 用旧输入的结果覆盖新输入的建议与默认建议（建议列表闪回上一次的匹配）。
 // 只让最后一次输入的结果落地
 let omniboxSeq = 0;
+const INPUT_DELAY_MS = 50;
+let inputTimer: ReturnType<typeof setTimeout> | undefined;
+
+function cancelPendingInput() {
+  clearTimeout(inputTimer);
+  omniboxSeq += 1;
+}
 
 async function handleOmniboxInputChanged(
   text: string,
   suggest: (suggestions: chrome.omnibox.SuggestResult[]) => void,
 ): Promise<void> {
-  const my = ++omniboxSeq;
+  const my = omniboxSeq;
   const extBase = ownPagePrefix();
   const [tabs, stored] = await Promise.all([
     text.trim() ? chrome.tabs.query({}) : Promise.resolve([]),
@@ -153,16 +160,18 @@ async function handleOmniboxInputEntered(
 }
 
 chrome.omnibox.onInputChanged.addListener((text, suggest) => {
-  const pending = handleOmniboxInputChanged(text, suggest);
+  cancelPendingInput();
   const seq = omniboxSeq;
-  void pending.catch(() => {
-    if (seq === omniboxSeq) suggest([]);
-  });
+  const search = () => {
+    void handleOmniboxInputChanged(text, suggest).catch(() => {
+      if (seq === omniboxSeq) suggest([]);
+    });
+  };
+  if (text.trim()) inputTimer = setTimeout(search, INPUT_DELAY_MS);
+  else search();
 });
 chrome.omnibox.onInputEntered.addListener((content, disposition) => {
-  omniboxSeq += 1;
+  cancelPendingInput();
   void handleOmniboxInputEntered(content, disposition);
 });
-chrome.omnibox.onInputCancelled.addListener(() => {
-  omniboxSeq += 1;
-});
+chrome.omnibox.onInputCancelled.addListener(cancelPendingInput);

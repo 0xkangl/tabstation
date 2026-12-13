@@ -70,6 +70,7 @@
   "toast.sessionSaved": "Window {n} saved",
   "toast.sessionSavedClosed": "Window {n} saved and closed",
   "toast.newWindow": "New window created",
+  "toast.windowChanged": "The window changed and was left open.",
   "toast.operationFailed": "Operation failed. Please try again.",
   "settings.title": "Settings",
   "settings.pageSub": "All changes are saved and applied immediately — no confirmation needed.",

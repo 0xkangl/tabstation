@@ -1,13 +1,14 @@
+import { memo } from 'react';
 import TooltipButton from './TooltipButton';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { TabWithId } from '../lib/dedupe';
 import { isCrossCardOver, type DragTabData } from '../lib/dnd';
-import { useLanguage, useT } from '../i18n';
+import { useT } from '../i18n';
 import Favicon from './Favicon';
-import { formatRelative, lastAccessedDisplay } from '../lib/time';
+import RelativeTime from './RelativeTime';
 import { GripIcon, Icon } from './icons';
-import MoveMenu, { type MoveTarget } from './MoveMenu';
+import { RowMoveMenu, type MoveTarget } from './MoveMenu';
 
 interface TabRowProps {
   tab: TabWithId;
@@ -16,11 +17,10 @@ interface TabRowProps {
   draggable: boolean;
   /** 域名区块已在组头显示站点图标和主机名。 */
   groupHost?: string;
-  now: number;
+  now?: number;
   onActivateFailure?: () => void;
   registerRow: (tabId: number, el: HTMLElement | null) => void;
   onClose: (tab: TabWithId) => void;
-  getMoveTargets?: (tab: TabWithId) => MoveTarget[];
   onMove?: (tab: TabWithId, target: MoveTarget) => void;
   onReadLater?: (tab: TabWithId) => void;
   onSplit?: (tab: TabWithId) => void;
@@ -37,7 +37,23 @@ function subtitle(url: string, groupHost?: string): string {
   return text.startsWith(groupHost + '/') ? text.slice(groupHost.length) : text;
 }
 
-export default function TabRow({
+const TabRow = memo(function TabRow(props: TabRowProps) {
+  return props.groupHost === undefined ? <SortableRow {...props} /> : <RowContent {...props} />;
+});
+export default TabRow;
+
+function SortableRow(props: TabRowProps) {
+  const { tab, draggable } = props;
+  // 固定标签不能拖动，但仍是合法的放置目标。
+  const sortable = useSortable({
+    id: tab.id,
+    disabled: { draggable: !draggable || tab.pinned, droppable: false },
+    data: { tabId: tab.id, windowId: tab.windowId, index: tab.index },
+  });
+  return <RowContent {...props} sortable={sortable} />;
+}
+
+function RowContent({
   tab,
   dupCount,
   dupPreview,
@@ -47,38 +63,22 @@ export default function TabRow({
   onActivateFailure,
   registerRow,
   onClose,
-  getMoveTargets,
   onMove,
   onReadLater,
   onSplit,
   onHoverDup,
   onDedupe,
-}: TabRowProps) {
+  sortable,
+}: TabRowProps & { sortable?: ReturnType<typeof useSortable> }) {
   const t = useT();
-  const lang = useLanguage();
 
-  // pinned 不可拖（spec 沿用旧 §5.2）；但保持 droppable（spec §3.4）：
-  // 否则碰撞检测会跳过 pinned 行，悬停其上时指示与落点漂到别的行
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active } =
-    useSortable({
-      id: tab.id,
-      disabled: { draggable: !draggable || Boolean(tab.pinned), droppable: false },
-      data: { tabId: tab.id, windowId: tab.windowId, index: tab.index },
-    });
-  // 跨窗口悬停 → 插入指示线（spec 2026-08-16-session-card-dnd §3.4）
-  const dropTarget = isCrossCardOver(
-    isOver,
-    (active?.data.current as DragTabData | undefined)?.windowId,
-    tab.windowId,
-  );
-
-  const display = lastAccessedDisplay(tab.lastAccessed, now);
-  const timeText =
-    display.kind === 'missing'
-      ? '—'
-      : display.kind === 'justNow'
-        ? t('time.justNow')
-        : formatRelative(lang, display.value, display.unit);
+  const dropTarget =
+    sortable &&
+    isCrossCardOver(
+      sortable.isOver,
+      (sortable.active?.data.current as DragTabData | undefined)?.windowId,
+      tab.windowId,
+    );
 
   const activate = async () => {
     try {
@@ -91,20 +91,24 @@ export default function TabRow({
 
   const previewClass =
     dupPreview === 'close' ? ' dup-doomed' : dupPreview === 'keep' ? ' dup-keep' : '';
-  const moveTargets = getMoveTargets && onMove ? getMoveTargets(tab) : [];
 
   return (
     <li
       ref={(el) => {
-        setNodeRef(el);
+        sortable?.setNodeRef(el);
         registerRow(tab.id, el);
       }}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`tab-row${previewClass}${isDragging ? ' dragging' : ''}${dropTarget ? ' drop-target' : ''}`}
+      style={
+        sortable && {
+          transform: CSS.Transform.toString(sortable.transform),
+          transition: sortable.transition,
+        }
+      }
+      className={`tab-row${previewClass}${sortable?.isDragging ? ' dragging' : ''}${dropTarget ? ' drop-target' : ''}`}
       onMouseEnter={dupCount !== undefined ? () => onHoverDup?.(tab.id) : undefined}
       onMouseLeave={dupCount !== undefined ? () => onHoverDup?.(null) : undefined}
-      {...attributes}
-      {...listeners}
+      {...sortable?.attributes}
+      {...sortable?.listeners}
     >
       {/* 整行可点 = 跳转；Enter/空格 键盘等效（设计稿 tab-line） */}
       <div
@@ -163,7 +167,11 @@ export default function TabRow({
           ))}
         <span className="row-tail">
           <span className="tab-time num">
-            {dupPreview ? t(dupPreview === 'keep' ? 'dup.keep' : 'dup.close') : timeText}
+            {dupPreview ? (
+              t(dupPreview === 'keep' ? 'dup.keep' : 'dup.close')
+            ) : (
+              <RelativeTime timestamp={tab.lastAccessed} now={now} />
+            )}
           </span>
           <span className="row-acts">
             {/* 稍后阅读仅 http(s)、非 pinned（沿用旧 spec §5.4） */}
@@ -191,8 +199,8 @@ export default function TabRow({
                 <Icon name="winNew" size={13} />
               </TooltipButton>
             )}
-            {moveTargets.length > 0 && onMove && (
-              <MoveMenu targets={moveTargets} onPick={(target) => onMove(tab, target)} />
+            {onMove && (
+              <RowMoveMenu windowId={tab.windowId} onPick={(target) => onMove(tab, target)} />
             )}
             <TooltipButton
               className="icon-btn danger"

@@ -1,13 +1,13 @@
 import TooltipButton from './TooltipButton';
-import { useLanguage, useT } from '../i18n';
+import { useT } from '../i18n';
 import type { ReadLaterItem } from '../lib/storage';
-import { formatRelative, lastAccessedDisplay } from '../lib/time';
+import RelativeTime from './RelativeTime';
 import Favicon from './Favicon';
 import { Icon } from './icons';
 
 interface ReadLaterSidebarProps {
   items: ReadLaterItem[];
-  now: number;
+  now?: number;
   onOpen: (item: ReadLaterItem) => void;
   onOpenNewWindow: (item: ReadLaterItem) => void;
   onOpenAll: () => void;
@@ -24,15 +24,7 @@ export default function ReadLaterSidebar({
   onDelete,
 }: ReadLaterSidebarProps) {
   const t = useT();
-  const lang = useLanguage();
   if (items.length === 0) return null;
-  const timeText = (savedAt: number) => {
-    const display = lastAccessedDisplay(savedAt, now);
-    return display.kind === 'relative'
-      ? formatRelative(lang, display.value, display.unit)
-      : t('time.justNow');
-  };
-
   return (
     <section className="panel">
       <div className="panel-head">
@@ -64,7 +56,9 @@ export default function ReadLaterSidebar({
               <span className="rl-url">{item.url.replace(/^https?:\/\//, '')}</span>
             </span>
             <span className="row-tail">
-              <span className="rl-time num">{timeText(item.savedAt)}</span>
+              <span className="rl-time num">
+                <RelativeTime timestamp={item.savedAt} now={now} />
+              </span>
               <span className="rl-acts">
                 <TooltipButton
                   className="icon-btn"

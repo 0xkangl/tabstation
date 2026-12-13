@@ -347,6 +347,11 @@ aside {
 .dom-flow .win-block {
   break-inside: avoid;
 }
+/* 单行卡片高度稳定。避免多行卡片进入视口时改变分栏，也让少量搜索结果直接绘制。 */
+.dom-flow:has(> :nth-child(20)) .win-block:has(.tab-row:only-child) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 122px;
+}
 
 /* ========== 标签行 ========== */
 .tab-list {
@@ -679,6 +684,8 @@ img.favicon {
   padding: 4px 0;
 }
 .rl-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 40px;
   display: flex;
   align-items: center;
   gap: 10px;

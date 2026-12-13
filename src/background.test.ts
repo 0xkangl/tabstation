@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getChromeMock } from './test/chrome-mock';
 import { makeTab, makeWindow } from './test/factories';
 import { openManager, safeOpenManager } from './background';
@@ -176,27 +176,77 @@ describe('omnibox', () => {
     expect(suggest.mock.calls[0][0]).toHaveLength(1);
   });
 
-  it('连续输入：先发起后 resolve 的旧输入结果被丢弃，不覆盖新输入的建议', async () => {
-    const { chromeMock } = getChromeMock();
-    chromeMock.tabs.query.mockResolvedValue([makeTab({ id: 1, title: 'x 普通页' })]);
-    // 第一次输入的 storage 读取挂起，让它晚于第二次输入才 resolve
-    let releaseStale!: () => void;
-    chromeMock.storage.local.get.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          releaseStale = () => resolve({});
-        }),
-    );
+  describe('地址栏输入合并', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    const staleSuggest = vi.fn();
-    const freshSuggest = vi.fn();
-    chromeMock.omnibox.onInputChanged.emit('x', staleSuggest);
-    chromeMock.omnibox.onInputChanged.emit('x 普', freshSuggest);
-    await vi.waitFor(() => expect(freshSuggest).toHaveBeenCalled());
+    it('末次输入满 50ms 才读取一次，按最新文本发布建议', async () => {
+      const { chromeMock } = getChromeMock();
+      chromeMock.tabs.query.mockResolvedValue([
+        makeTab({ id: 1, title: 'github' }),
+        makeTab({ id: 2, title: 'gitlab' }),
+      ]);
+      const stale = vi.fn();
+      const latest = vi.fn();
+      chromeMock.omnibox.onInputChanged.emit('git', stale);
+      await vi.advanceTimersByTimeAsync(40);
+      chromeMock.omnibox.onInputChanged.emit('github', latest);
+      await vi.advanceTimersByTimeAsync(49);
+      expect(chromeMock.tabs.query).not.toHaveBeenCalled();
+      expect(chromeMock.storage.local.get).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(chromeMock.tabs.query).toHaveBeenCalledTimes(1);
+      expect(chromeMock.storage.local.get).toHaveBeenCalledTimes(1);
+      expect(stale).not.toHaveBeenCalled();
+      expect(latest).toHaveBeenCalledWith([expect.objectContaining({ content: 'tab:1' })]);
+      expect(chromeMock.omnibox.setDefaultSuggestion).toHaveBeenCalledTimes(1);
+    });
 
-    releaseStale();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(staleSuggest).not.toHaveBeenCalled();
+    it.each(['取消', '回车', '清空'])('%s后不再发起待执行的搜索', async (action) => {
+      const { chromeMock } = getChromeMock();
+      const stale = vi.fn();
+      chromeMock.omnibox.onInputChanged.emit('x', stale);
+      if (action === '取消') chromeMock.omnibox.onInputCancelled.emit();
+      if (action === '回车') {
+        chromeMock.tabs.get.mockResolvedValue(makeTab({ id: 7 }));
+        chromeMock.omnibox.onInputEntered.emit('tab:7', 'currentTab');
+      }
+      if (action === '清空') chromeMock.omnibox.onInputChanged.emit(' ', vi.fn());
+      await vi.advanceTimersByTimeAsync(100);
+      expect(chromeMock.tabs.query).not.toHaveBeenCalled();
+      expect(chromeMock.storage.local.get.mock.calls).toEqual(
+        action === '清空' ? [['settings']] : [],
+      );
+      expect(stale).not.toHaveBeenCalled();
+    });
+
+    it.each([0, 50])('新输入后 %ims 旧请求完成也不能发布建议', async (elapsed) => {
+      const { chromeMock } = getChromeMock();
+      chromeMock.tabs.query.mockResolvedValue([makeTab({ id: 1, title: 'x 普通页' })]);
+      let releaseStale!: () => void;
+      chromeMock.storage.local.get.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            releaseStale = () => resolve({});
+          }),
+      );
+      const staleSuggest = vi.fn();
+      const freshSuggest = vi.fn();
+      chromeMock.omnibox.onInputChanged.emit('x', staleSuggest);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(chromeMock.storage.local.get).toHaveBeenCalledTimes(1);
+      chromeMock.omnibox.onInputChanged.emit('x 普', freshSuggest);
+      await vi.advanceTimersByTimeAsync(elapsed);
+      releaseStale();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(freshSuggest).toHaveBeenCalledTimes(1);
+      expect(staleSuggest).not.toHaveBeenCalled();
+      expect(chromeMock.omnibox.setDefaultSuggestion).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('建议条数受总数上限约束（matchOmnibox 内已限额，此处只验证透传）', async () => {

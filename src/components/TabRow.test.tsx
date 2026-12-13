@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n';
 import { getChromeMock } from '../test/chrome-mock';
 import { makeTab } from '../test/factories';
+import { MoveTargetsContext } from './MoveMenu';
 import TabRow from './TabRow';
 
 // useSortable 需处于 SortableContext 内，测试包一层空列表 context
@@ -165,24 +166,31 @@ describe('TabRow', () => {
     const t2 = makeTab({ id: 2 });
     renderRow(
       <>
-        <TabRow
-          tab={t1}
-          draggable={false}
-          now={Date.now()}
-          registerRow={noop}
-          onClose={noop}
-          getMoveTargets={() => [{ windowId: 9, label: '窗口 9 · X', tabCount: 1 }]}
-          onMove={noop}
-        />
-        <TabRow
-          tab={t2}
-          draggable={false}
-          now={Date.now()}
-          registerRow={noop}
-          onClose={noop}
-          getMoveTargets={() => []}
-          onMove={noop}
-        />
+        <MoveTargetsContext.Provider
+          value={[
+            { windowId: 1, label: '窗口 1', tabCount: 2 },
+            { windowId: 9, label: '窗口 9 · X', tabCount: 1 },
+          ]}
+        >
+          <TabRow
+            tab={t1}
+            draggable={false}
+            now={Date.now()}
+            registerRow={noop}
+            onClose={noop}
+            onMove={noop}
+          />
+        </MoveTargetsContext.Provider>
+        <MoveTargetsContext.Provider value={[{ windowId: 1, label: '窗口 1', tabCount: 2 }]}>
+          <TabRow
+            tab={t2}
+            draggable={false}
+            now={Date.now()}
+            registerRow={noop}
+            onClose={noop}
+            onMove={noop}
+          />
+        </MoveTargetsContext.Provider>
       </>,
     );
     expect(screen.getAllByRole('button', { name: '移动到其他窗口' })).toHaveLength(1);

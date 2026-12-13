@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getChromeMock } from '../test/chrome-mock';
 import { makeTab, makeWindow } from '../test/factories';
 import { useTabs } from './useTabs';
@@ -127,32 +127,133 @@ describe('useTabs', () => {
     expect(result.current.tabs.map((t) => t.id)).toEqual([1]);
   });
 
-  it('先发起但后 resolve 的过期 refresh 不会覆盖后发起且先 resolve 的新结果', async () => {
+  it('增删标签导致数组位置改变时，仍按 id 复用内容未变的标签对象', async () => {
     const { chromeMock } = getChromeMock();
+    const first = makeTab({ id: 1 });
+    const second = makeTab({ id: 2 });
+    const third = makeTab({ id: 3 });
     chromeMock.windows.getAll.mockResolvedValue([makeWindow({ id: 1 })]);
-    let resolveMountQuery!: (tabs: chrome.tabs.Tab[]) => void;
-    const mountQueryPromise = new Promise<chrome.tabs.Tab[]>((resolve) => {
-      resolveMountQuery = resolve;
-    });
-    // 挂载时触发的第一次 refresh：tabs.query 先不 resolve，挂起
-    chromeMock.tabs.query.mockReturnValueOnce(mountQueryPromise);
-    // 事件触发的第二次 refresh：立即 resolve，带着更新的数据
-    chromeMock.tabs.query.mockResolvedValue([makeTab({ id: 99 })]);
-
+    chromeMock.tabs.query.mockResolvedValueOnce([first, second, third]);
     const { result } = renderHook(() => useTabs());
+    await waitFor(() => expect(result.current.tabs).toHaveLength(3));
+    const previous = result.current.tabs;
 
-    // 第二次 refresh 由事件触发，先 resolve 落地
-    await act(async () => {
-      chromeMock.tabs.onCreated.emit(makeTab({ id: 99 }) as never);
-    });
-    await waitFor(() => expect(result.current.tabs).toHaveLength(1));
-    expect(result.current.tabs[0].id).toBe(99);
+    chromeMock.tabs.query.mockResolvedValue([{ ...second }, { ...third, title: '更新' }]);
+    await act(async () => chromeMock.tabs.onRemoved.emit(1 as never, {} as never));
 
-    // 现在让第一次（挂载时）的 refresh 用过期数据 resolve——不应覆盖新结果
-    await act(async () => {
-      resolveMountQuery([makeTab({ id: 1 })]);
+    expect(result.current.tabs).toHaveLength(2);
+    expect(result.current.tabs[0]).toBe(previous[1]);
+    expect(result.current.tabs[1]).not.toBe(previous[2]);
+    expect(result.current.tabs[1].title).toBe('更新');
+  });
+
+  describe('慢查询与补查', () => {
+    afterEach(() => {
+      vi.useRealTimers();
     });
-    expect(result.current.tabs).toHaveLength(1);
-    expect(result.current.tabs[0].id).toBe(99);
+
+    it('仅 onUpdated 时刷新标签并复用窗口信息', async () => {
+      vi.useFakeTimers();
+      const { chromeMock } = getChromeMock();
+      chromeMock.windows.getAll.mockResolvedValue([makeWindow({ id: 1 })]);
+      const tab = makeTab({ id: 1 });
+      chromeMock.tabs.query.mockResolvedValueOnce([tab]);
+      const { result } = renderHook(() => useTabs());
+      await act(() => vi.advanceTimersByTimeAsync(60));
+
+      const updated = { ...tab, title: '新标题' };
+      chromeMock.tabs.query.mockResolvedValue([updated]);
+      chromeMock.tabs.onUpdated.emit(
+        1 as never,
+        { title: updated.title } as never,
+        updated as never,
+      );
+      await act(() => vi.advanceTimersByTimeAsync(60));
+
+      expect(result.current.tabs).toEqual([updated]);
+      expect(chromeMock.tabs.query).toHaveBeenCalledTimes(2);
+      expect(chromeMock.windows.getAll).toHaveBeenCalledTimes(1);
+      expect(chromeMock.windows.getCurrent).toHaveBeenCalledTimes(1);
+    });
+
+    it('合流时窗口创建事件不会被后续 onUpdated 降级为仅刷新标签', async () => {
+      vi.useFakeTimers();
+      const { chromeMock } = getChromeMock();
+      const first = makeWindow({ id: 1 });
+      const second = makeWindow({ id: 2 });
+      chromeMock.windows.getAll.mockResolvedValue([first]);
+      const { result } = renderHook(() => useTabs());
+      await act(() => vi.advanceTimersByTimeAsync(60));
+      await act(async () => chromeMock.tabs.onUpdated.emit(1 as never, {} as never, {} as never));
+
+      const tab = makeTab({ id: 2, windowId: 2 });
+      chromeMock.tabs.query.mockResolvedValue([tab]);
+      chromeMock.windows.getAll.mockResolvedValue([first, second]);
+      chromeMock.windows.getCurrent.mockResolvedValue(second);
+      chromeMock.windows.onCreated.emit(second as never);
+      chromeMock.tabs.onUpdated.emit(2 as never, {} as never, tab as never);
+      await act(() => vi.advanceTimersByTimeAsync(120));
+
+      expect(result.current.windows).toEqual([first, second]);
+      expect(result.current.currentWindowId).toBe(2);
+      expect(result.current.tabs).toEqual([tab]);
+      expect(chromeMock.tabs.query).toHaveBeenCalledTimes(3);
+      expect(chromeMock.windows.getAll).toHaveBeenCalledTimes(2);
+      expect(chromeMock.windows.getCurrent).toHaveBeenCalledTimes(2);
+    });
+
+    it('挂载查询未完成时不并发重查，先展示首轮结果再补查一次并保留最新结果', async () => {
+      vi.useFakeTimers();
+      const { chromeMock } = getChromeMock();
+      chromeMock.windows.getAll.mockResolvedValue([makeWindow({ id: 1 })]);
+      let finishFirst!: (tabs: chrome.tabs.Tab[]) => void;
+      let finishNext!: (tabs: chrome.tabs.Tab[]) => void;
+      chromeMock.tabs.query
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishFirst = resolve;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishNext = resolve;
+          }),
+        );
+      const { result } = renderHook(() => useTabs());
+      for (let i = 0; i < 3; i++) {
+        chromeMock.tabs.onCreated.emit(makeTab({ id: 99 }) as never);
+        await act(() => vi.advanceTimersByTimeAsync(70));
+      }
+      expect(chromeMock.tabs.query).toHaveBeenCalledTimes(1);
+      expect(chromeMock.windows.getAll).toHaveBeenCalledTimes(1);
+      expect(chromeMock.windows.getCurrent).toHaveBeenCalledTimes(1);
+
+      await act(async () => finishFirst([makeTab({ id: 1 })]));
+      expect(result.current.tabs.map((tab) => tab.id)).toEqual([1]);
+      await act(() => vi.advanceTimersByTimeAsync(60));
+      expect(chromeMock.tabs.query).toHaveBeenCalledTimes(2);
+      await act(async () => finishNext([makeTab({ id: 99 })]));
+      await act(() => vi.advanceTimersByTimeAsync(120));
+      expect(chromeMock.tabs.query).toHaveBeenCalledTimes(2);
+      expect(result.current.tabs.map((tab) => tab.id)).toEqual([99]);
+    });
+
+    it('更新查询失败保留上次快照，下一次事件能恢复刷新', async () => {
+      vi.useFakeTimers();
+      const { chromeMock } = getChromeMock();
+      chromeMock.windows.getAll.mockResolvedValue([makeWindow({ id: 1 })]);
+      chromeMock.tabs.query
+        .mockResolvedValueOnce([makeTab({ id: 1 })])
+        .mockRejectedValueOnce(new Error('Query failed'))
+        .mockResolvedValueOnce([makeTab({ id: 2 })]);
+      const { result } = renderHook(() => useTabs());
+      await act(() => vi.advanceTimersByTimeAsync(60));
+      chromeMock.tabs.onUpdated.emit(1 as never, {} as never, {} as never);
+      await act(() => vi.advanceTimersByTimeAsync(60));
+      expect(result.current.tabs.map((tab) => tab.id)).toEqual([1]);
+      chromeMock.tabs.onCreated.emit(makeTab({ id: 2 }) as never);
+      await act(() => vi.advanceTimersByTimeAsync(60));
+      expect(result.current.tabs.map((tab) => tab.id)).toEqual([2]);
+    });
   });
 });

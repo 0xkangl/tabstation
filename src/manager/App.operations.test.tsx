@@ -317,3 +317,83 @@ describe('会话条目并发修改', () => {
     expect(screen.getByText('C')).toBeInTheDocument();
   });
 });
+
+// docs/specs/2026-12-13-manager-performance.md
+describe('关窗前重新核对窗口内容', () => {
+  it.each([
+    { id: 2 },
+    { url: 'https://changed.com/' },
+    { pendingUrl: 'https://next.com/' },
+    { pinned: true },
+    { index: 1 },
+    null,
+  ])('手动关闭期间变化或查询失败（%j），撤回动画并保留窗口', async (change) => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window' };
+    render(<App />);
+    const button = await screen.findByRole('button', { name: '关闭窗口' });
+    const section = button.closest('section');
+    vi.useFakeTimers();
+
+    fireEvent.click(button);
+    expect(section).toHaveClass('closing');
+    if (change) {
+      chromeMock.tabs.query.mockResolvedValue([
+        makeTab({ id: 1, title: 'Source', url: 'https://a.com/', ...change }),
+      ]);
+    } else chromeMock.tabs.query.mockRejectedValueOnce(new Error('Query failed'));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(chromeMock.windows.remove).not.toHaveBeenCalled();
+    expect(chromeMock.tabs.remove).not.toHaveBeenCalled();
+    expect(section).not.toHaveClass('closing');
+    expect(
+      screen.getByText(change ? '窗口内容已变化，未关闭窗口' : '操作失败，请重试'),
+    ).toBeInTheDocument();
+  });
+
+  it('一直在导航到管理页的标签，即使两次快照一致也不能关闭', async () => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window' };
+    chromeMock.tabs.query.mockResolvedValue([
+      makeTab({
+        id: 1,
+        url: 'https://a.com/',
+        pendingUrl: 'chrome-extension://test-id/src/manager/index.html',
+      }),
+    ]);
+    render(<App />);
+    const button = await screen.findByRole('button', { name: '关闭窗口' });
+    vi.useFakeTimers();
+
+    fireEvent.click(button);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(chromeMock.windows.remove).not.toHaveBeenCalled();
+    expect(chromeMock.tabs.remove).not.toHaveBeenCalled();
+    expect(button.closest('section')).not.toHaveClass('closing');
+    expect(screen.getByText('窗口内容已变化，未关闭窗口')).toBeInTheDocument();
+  });
+
+  it('自动关窗前新增标签，保留整个窗口和已写入的原快照', async () => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window', closeWindowAfterSave: true };
+    render(<App />);
+    const button = await screen.findByRole('button', { name: '保存窗口' });
+    vi.useFakeTimers();
+
+    fireEvent.click(button);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    chromeMock.tabs.query.mockResolvedValue([
+      makeTab({ id: 1, title: 'Source', url: 'https://a.com/' }),
+      makeTab({ id: 2, index: 1 }),
+    ]);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(chromeMock.windows.remove).not.toHaveBeenCalled();
+    expect(chromeMock.tabs.remove).not.toHaveBeenCalled();
+    expect(storageData.sessions).toMatchObject([{ tabs: [{ url: 'https://a.com/' }] }]);
+    expect(screen.getByText('窗口内容已变化，未关闭窗口')).toBeInTheDocument();
+    expect(screen.queryByText(/已保存并关闭窗口/)).not.toBeInTheDocument();
+  });
+});

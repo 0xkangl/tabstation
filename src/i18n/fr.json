@@ -70,6 +70,7 @@
   "toast.sessionSaved": "Fenêtre {n} enregistrée",
   "toast.sessionSavedClosed": "Fenêtre {n} enregistrée et fermée",
   "toast.newWindow": "Nouvelle fenêtre créée",
+  "toast.windowChanged": "Le contenu de la fenêtre a changé. Elle reste ouverte.",
   "toast.operationFailed": "L’opération a échoué. Veuillez réessayer.",
   "settings.title": "Paramètres",
   "settings.pageSub": "Toutes les modifications sont enregistrées et appliquées immédiatement, sans confirmation.",

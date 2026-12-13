@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// 运行时数据不落盘：Chrome 是唯一数据源（spec §6）。
-// 事件触发全量重查——tab 数量级下 query 成本可忽略，增量 diff 只增复杂度。
-//
-// 但事件本身很密：单个页面加载就会连发多条 onUpdated（status / title / favIconUrl），
-// N 个 tab 同时加载时每秒可达数十次「3 次 chrome API + 全树重渲染」。
-// 故做合流：首个事件立即重查（保持响应即时），其后冷却窗口内的事件合并为一次尾随重查。
+// Chrome 是唯一数据源。单次刷新期间只记待办，密集事件按 60ms 合流。
 const COALESCE_MS = 60;
 
 function sameFields<T extends object>(left: T, right: T): boolean {
@@ -36,6 +31,15 @@ function reuseSnapshot<T>(previous: T[], next: T[], equal: (left: T, right: T) =
     : next;
 }
 
+function reuseTabs(previous: chrome.tabs.Tab[], next: chrome.tabs.Tab[]) {
+  const byId = new Map(previous.map((tab) => [tab.id, tab]));
+  const merged = next.map((tab) => {
+    const old = tab.id === undefined ? undefined : byId.get(tab.id);
+    return old && sameTab(old, tab) ? old : tab;
+  });
+  return reuseSnapshot(previous, merged, Object.is);
+}
+
 export function useTabs(): {
   tabs: chrome.tabs.Tab[];
   windows: chrome.windows.Window[];
@@ -47,51 +51,66 @@ export function useTabs(): {
 
   useEffect(() => {
     let alive = true;
-    let seq = 0;
-    const refresh = async () => {
-      const my = ++seq;
-      const [allTabs, allWindows, current] = await Promise.all([
-        chrome.tabs.query({}),
-        chrome.windows.getAll(),
-        chrome.windows.getCurrent(),
-      ]);
-      // 仅最后一次发起的刷新可以落地：事件密集时多个 refresh 并发，
-      // 先发起的可能后 resolve，用过期快照覆盖新结果
-      if (!alive || my !== seq) return;
-      // windows.getAll() 默认只返回 normal/popup 窗口，tabs.query({}) 不做 windowType 过滤，
-      // 口径不一致会让 app/devtools 等窗口里的 tab 出现在 tabs 里却没有对应窗口——
-      // 这类 tab 在窗口模式下不渲染，却仍会被去重统计/关闭。这里按已知窗口过滤，保持两者一致
-      const knownWindowIds = new Set(allWindows.map((w) => w.id));
-      const knownTabs = allTabs.filter((tab) => knownWindowIds.has(tab.windowId));
-      setTabs((previous) => reuseSnapshot(previous, knownTabs, sameTab));
-      setWindows((previous) => reuseSnapshot(previous, allWindows, sameFields));
-      setCurrentWindowId(current.id);
-    };
-    void refresh();
-
-    // 冷却窗口内的事件合并：cooldown 有值 = 处于窗口内，只记一个待办标记，
-    // 窗口结束时若有待办再补一次（保证最后一个事件的结果一定落地）
-    let cooldown: number | undefined;
+    let running = false;
     let queued = false;
-    const schedule = () => {
-      if (cooldown !== undefined) {
-        queued = true;
-        return;
+    let cooldown: number | undefined;
+    let knownWindows: Set<number> | undefined;
+    let windowsDirty = true;
+
+    async function refresh() {
+      running = true;
+      const includeWindows = windowsDirty || !knownWindows;
+      windowsDirty = false;
+      try {
+        // 标题、图标等普通更新不改变窗口集合。等待整轮结束，包括部分失败的情况。
+        const [tabsResult, windowsResult, currentResult] = await Promise.allSettled([
+          chrome.tabs.query({}),
+          includeWindows ? chrome.windows.getAll() : undefined,
+          includeWindows ? chrome.windows.getCurrent() : undefined,
+        ]);
+        if (!alive) return;
+        if (
+          tabsResult.status === 'rejected' ||
+          windowsResult.status === 'rejected' ||
+          currentResult.status === 'rejected'
+        ) {
+          windowsDirty = true;
+          return;
+        }
+        const allWindows = windowsResult.value;
+        if (allWindows && currentResult.value) {
+          knownWindows = new Set(allWindows.map((w) => w.id).filter((id) => id !== undefined));
+          setWindows((previous) => reuseSnapshot(previous, allWindows, sameFields));
+          setCurrentWindowId(currentResult.value.id);
+        }
+        // tabs.query 还会返回不在 windows.getAll 中的窗口，不能让它们参与去重。
+        const knownTabs = tabsResult.value.filter((tab) => knownWindows?.has(tab.windowId));
+        setTabs((previous) => reuseTabs(previous, knownTabs));
+      } finally {
+        running = false;
+        if (alive && queued) schedule();
       }
-      void refresh();
+    }
+
+    function schedule() {
+      queued = true;
+      if (running || cooldown !== undefined) return;
+      queued = false;
       cooldown = window.setTimeout(() => {
         cooldown = undefined;
-        if (queued) {
-          queued = false;
-          schedule();
-        }
+        if (queued) schedule();
       }, COALESCE_MS);
+      void refresh();
+    }
+    const refreshWindows = () => {
+      windowsDirty = true;
+      schedule();
     };
-
+    void refresh();
+    chrome.tabs.onUpdated.addListener(schedule);
     const events = [
       chrome.tabs.onCreated,
       chrome.tabs.onRemoved,
-      chrome.tabs.onUpdated,
       chrome.tabs.onMoved,
       chrome.tabs.onActivated,
       chrome.tabs.onAttached,
@@ -102,11 +121,12 @@ export function useTabs(): {
       chrome.windows.onRemoved,
       chrome.windows.onFocusChanged,
     ];
-    events.forEach((e) => e.addListener(schedule));
+    events.forEach((e) => e.addListener(refreshWindows));
     return () => {
       alive = false;
       window.clearTimeout(cooldown);
-      events.forEach((e) => e.removeListener(schedule));
+      chrome.tabs.onUpdated.removeListener(schedule);
+      events.forEach((e) => e.removeListener(refreshWindows));
     };
   }, []);
 

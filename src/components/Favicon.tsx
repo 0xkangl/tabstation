@@ -18,12 +18,24 @@ export default function Favicon({
   const [failedPage, setFailedPage] = useState<string>();
   if (favIconUrl && favIconUrl !== failedIcon) {
     return (
-      <img className="favicon" src={favIconUrl} alt="" onError={() => setFailedIcon(favIconUrl)} />
+      <img
+        loading="lazy"
+        className="favicon"
+        src={favIconUrl}
+        alt=""
+        onError={() => setFailedIcon(favIconUrl)}
+      />
     );
   }
   if (url && url !== failedPage) {
     return (
-      <img className="favicon" src={faviconUrl(url)} alt="" onError={() => setFailedPage(url)} />
+      <img
+        loading="lazy"
+        className="favicon"
+        src={faviconUrl(url)}
+        alt=""
+        onError={() => setFailedPage(url)}
+      />
     );
   }
   return <LetterBadge host={host ?? (hostnameOf(url) || '?')} />;

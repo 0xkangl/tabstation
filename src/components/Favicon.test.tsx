@@ -68,3 +68,13 @@ describe('Favicon', () => {
     expect(container.querySelector('span.favicon')?.textContent).toBe('X');
   });
 });
+
+// docs/specs/2026-12-13-manager-performance.md
+it('声明的图标和回退的本地图标均按需加载', () => {
+  render(<Favicon url="https://a.com/p" favIconUrl="https://a.com/icon.png" />);
+  expect(screen.getByAltText('')).toHaveAttribute('loading', 'lazy');
+
+  fireEvent.error(screen.getByAltText(''));
+
+  expect(screen.getByAltText('')).toHaveAttribute('loading', 'lazy');
+});

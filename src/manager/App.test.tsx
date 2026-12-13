@@ -30,6 +30,50 @@ const winBlockOf = (label: string) => {
 };
 
 describe('App', () => {
+  // docs/specs/2026-12-13-manager-performance.md
+  it('全部模式行无拖拽语义，进入窗口模式后可拖拽', async () => {
+    const user = userEvent.setup();
+    seedTwoWindows();
+    render(<App />);
+
+    expect((await screen.findByText('A1')).closest('li')).not.toHaveAttribute(
+      'aria-roledescription',
+    );
+    await user.click(screen.getByRole('button', { name: '窗口模式' }));
+
+    expect(screen.getByText('A1').closest('li')).toHaveAttribute('aria-roledescription');
+  });
+
+  it('打开的移动菜单同步其他窗口标题，保留正确移动目标', async () => {
+    const user = userEvent.setup();
+    const { chromeMock } = getChromeMock();
+    seedTwoWindows();
+    render(<App />);
+    const row = (await screen.findByText('A1')).closest('li')!;
+    await user.click(within(row).getByRole('button', { name: '移动到其他窗口' }));
+    expect(screen.getByText('窗口 2 · B1')).toBeInTheDocument();
+
+    const changed = makeTab({
+      id: 3,
+      windowId: 2,
+      title: 'B2',
+      url: 'https://b.com/',
+      active: true,
+    });
+    chromeMock.tabs.query.mockResolvedValue([
+      makeTab({ id: 1, windowId: 1, index: 0, title: 'A1', url: 'https://a.com/', active: true }),
+      makeTab({ id: 2, windowId: 1, index: 1, title: 'Manager', url: MANAGER }),
+      changed,
+    ]);
+    await act(async () =>
+      chromeMock.tabs.onUpdated.emit(3 as never, { title: 'B2' } as never, changed as never),
+    );
+
+    expect(screen.queryByText('窗口 2 · B1')).not.toBeInTheDocument();
+    await user.click(await screen.findByText('窗口 2 · B2'));
+    expect(chromeMock.tabs.move).toHaveBeenCalledWith(1, { windowId: 2, index: -1 });
+  });
+
   it('顶栏只保留主题和设置图标，键盘聚焦显示设置提示，Enter 打开扩展选项', async () => {
     const user = userEvent.setup();
     seedTwoWindows();
@@ -761,6 +805,21 @@ describe('工具栏搜索 · 已保存窗口', () => {
     getChromeMock().chromeMock.windows.getCurrent.mockResolvedValue(makeWindow({ id: 1 }));
     return storageData;
   }
+
+  it('已保存窗口首次进入才读取，之后仍同步其他页面的修改', async () => {
+    const user = userEvent.setup();
+    const { chromeMock } = getChromeMock();
+    seedSessions();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: '窗口模式' }));
+    expect(chromeMock.storage.local.get).not.toHaveBeenCalledWith('sessions');
+
+    await user.click(screen.getByText('已保存窗口'));
+    expect(await screen.findByText('Release')).toBeInTheDocument();
+    await act(async () => chromeMock.storage.local.set({ sessions: [] }));
+
+    expect(screen.queryByText('Release')).not.toBeInTheDocument();
+  });
 
   it('按会话名或条目标题 / URL 过滤，清空后恢复', async () => {
     seedSessions();

@@ -5,7 +5,11 @@ import { readKey, updateKey, type StorageKey } from '../lib/storage';
 export type StorageWriter<T> = (next: T | ((prev: T) => T)) => Promise<void>;
 
 // storage.local 读写 + onChanged 跨页同步（spec §6「多管理页一致性」）
-export function useStorageState<T>(key: StorageKey, fallback: T): [T, StorageWriter<T>] {
+export function useStorageState<T>(
+  key: StorageKey,
+  fallback: T,
+  enabled = true,
+): [T, StorageWriter<T>] {
   const [value, setValue] = useState<T>(fallback);
   // fallback 视为常量；调用方通常传字面量，不能据其引用重新订阅。
   const fallbackRef = useRef(fallback);
@@ -17,6 +21,7 @@ export function useStorageState<T>(key: StorageKey, fallback: T): [T, StorageWri
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     const initialRevision = ++revision.current;
     const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
       if (area === 'local' && key in changes) {
@@ -31,7 +36,7 @@ export function useStorageState<T>(key: StorageKey, fallback: T): [T, StorageWri
       revision.current += 1;
       chrome.storage.onChanged.removeListener(listener);
     };
-  }, [key, commit]);
+  }, [key, commit, enabled]);
 
   const write = useCallback<StorageWriter<T>>(
     async (next) => {

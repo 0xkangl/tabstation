@@ -70,6 +70,7 @@
   "toast.sessionSaved": "窗口 {n} 已保存",
   "toast.sessionSavedClosed": "已保存并关闭窗口 {n}",
   "toast.newWindow": "已新建窗口",
+  "toast.windowChanged": "窗口内容已变化，未关闭窗口",
   "toast.operationFailed": "操作失败，请重试",
   "settings.title": "设置",
   "settings.pageSub": "所有改动即时保存并生效，无需确认。",

@@ -8,7 +8,7 @@ import TabRow from './TabRow';
 
 export interface TabListProps {
   tabs: TabWithId[];
-  now: number;
+  now?: number;
   dupGroupByTabId: ReadonlyMap<number, DuplicateGroup>;
   previewByTabId: Map<number, 'keep' | 'close'>;
   dedupePreview: boolean;
@@ -18,7 +18,6 @@ export interface TabListProps {
   onActivateFailure?: () => void;
   registerRow: (tabId: number, el: HTMLElement | null) => void;
   onCloseTab: (tab: TabWithId) => void;
-  getMoveTargets?: (tab: TabWithId) => MoveTarget[];
   onMove?: (tab: TabWithId, target: MoveTarget) => void;
   onReadLater?: (tab: TabWithId) => void;
   onSplit?: (tab: TabWithId) => void;
@@ -56,12 +55,11 @@ export default function TabList(props: Props) {
           onActivateFailure={props.onActivateFailure}
           registerRow={props.registerRow}
           onClose={props.onCloseTab}
-          getMoveTargets={props.getMoveTargets}
           onMove={props.onMove}
           onReadLater={props.onReadLater}
           onSplit={props.onSplit}
           onHoverDup={props.onHoverDup}
-          onDedupe={props.onDedupe}
+          onDedupe={props.dupGroupByTabId.has(tab.id) ? props.onDedupe : undefined}
         />
       ))}
       {fold.hiddenCount > 0 && (

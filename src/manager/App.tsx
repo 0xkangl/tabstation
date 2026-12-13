@@ -1,5 +1,5 @@
 import PageHeader from '../components/PageHeader';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -13,13 +13,14 @@ import Toolbar, { type Mode } from '../components/Toolbar';
 import Hero from '../components/Hero';
 import WindowSection from '../components/WindowSection';
 import DomainGroupList from '../components/DomainGroupList';
-import ReadLaterSidebar from '../components/ReadLaterSidebar';
+import ReadLaterPanel from './ReadLaterPanel';
 import SessionSection from '../components/SessionSection';
 import Toast from '../components/Toast';
 import DragGhost from '../components/DragGhost';
 import { CopyrightFooter } from '../components/CopyrightFooter';
 import { Icon } from '../components/icons';
-import type { MoveTarget } from '../components/MoveMenu';
+import { RelativeTimeProvider } from '../components/RelativeTime';
+import { MoveTargetsContext, type MoveTarget } from '../components/MoveMenu';
 import { I18nProvider, resolveLanguage, useLanguage, useT } from '../i18n';
 import { useStorageState } from '../hooks/useStorageState';
 import { useTabs } from '../hooks/useTabs';
@@ -39,13 +40,13 @@ import { domainGroupKey, hostnameOf, sortWindowsCurrentFirst, visibleTabs } from
 import { tabMatchesSearch } from '../lib/tabs';
 import { ownPagePrefix } from '../lib/urls';
 import { createWindowBySetting } from '../lib/open-window';
+import { windowMatchesSnapshot } from '../lib/close-window';
 import { restoreSession } from '../lib/restore-session';
 import {
   DEFAULT_SETTINGS,
   mergeSettings,
   isSessionSnapshotCurrent,
   moveSessionTab,
-  removeReadLater,
   removeSessionTab,
   renameSession,
   snapshotWindow,
@@ -85,10 +86,12 @@ export default function App() {
 
   return (
     <I18nProvider language={language}>
-      <AppInner
-        settings={settings}
-        saveTheme={(theme) => setSettings((prev) => ({ ...mergeSettings(prev), theme }))}
-      />
+      <RelativeTimeProvider>
+        <AppInner
+          settings={settings}
+          saveTheme={(theme) => setSettings((prev) => ({ ...mergeSettings(prev), theme }))}
+        />
+      </RelativeTimeProvider>
     </I18nProvider>
   );
 }
@@ -160,15 +163,6 @@ function AppInner({
   // 整行是拖拽把手，需位移阈值，否则行内按钮的 pointerdown 会被判成起拖
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  // 相对时间由自走定时器驱动，逐层下传；避免行内自持快照导致时间冻结。
-  // 展示粒度是分钟，30s 一跳足够；不挂在 tabs 变化上——那样每次刷新都要多一轮
-  // 全树时间重渲染，且无 tab 事件时（纯阅读）时间反而会冻住
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-
   // 隐身范围 = 本扩展全部页面（管理页 + 设置页），前缀过滤（spec §3.2）
   const extBase = ownPagePrefix();
   const visible = useMemo(() => visibleTabs(tabs, extBase), [tabs, extBase]);
@@ -219,25 +213,30 @@ function AppInner({
       window.clearTimeout(toastTimer.current);
     };
   }, []);
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     if (!mounted.current) return;
     window.clearTimeout(toastTimer.current);
     setToast(msg);
     toastTimer.current = window.setTimeout(() => setToast(null), 2500);
-  };
-  const reportFailure = () => showToast(t('toast.operationFailed'));
+  }, []);
+  const reportFailure = useCallback(() => showToast(t('toast.operationFailed')), [showToast, t]);
 
-  const closeTabs = async (ids: number[], success?: string) => {
-    if (!ids.length) return;
-    const closed = await closeTabsWithEffect(
-      ids.map((tabId) => ({ tabId, el: rowEls.current.get(tabId) ?? null })),
-    );
-    if (!closed) reportFailure();
-    else if (success) showToast(success);
-  };
+  const closeTabs = useCallback(
+    async (ids: number[], success?: string) => {
+      if (!ids.length) return;
+      const closed = await closeTabsWithEffect(
+        ids.map((tabId) => ({ tabId, el: rowEls.current.get(tabId) ?? null })),
+      );
+      if (!closed) reportFailure();
+      else if (success) showToast(success);
+    },
+    [reportFailure, showToast],
+  );
 
-  const closeDuplicates = (ids: number[]) =>
-    void closeTabs(ids, t('toast.dedupeDone', { n: ids.length }));
+  const closeDuplicates = useCallback(
+    (ids: number[]) => void closeTabs(ids, t('toast.dedupeDone', { n: ids.length })),
+    [closeTabs, t],
+  );
 
   const runDedupe = () => {
     setDedupePreview(false);
@@ -245,84 +244,43 @@ function AppInner({
   };
 
   // 搜索隐藏的成员仍参与本组去重。
-  const runGroupDedupe = (tab: TabWithId) => {
-    const group = dupGroupByTabId.get(tab.id);
-    if (!group) return;
-    setHoverDupTabId(null);
-    closeDuplicates(planDedupe([group]).closeIds);
-  };
+  const runGroupDedupe = useCallback(
+    (tab: TabWithId) => {
+      const group = dupGroupByTabId.get(tab.id);
+      if (!group) return;
+      setHoverDupTabId(null);
+      closeDuplicates(planDedupe([group]).closeIds);
+    },
+    [dupGroupByTabId, closeDuplicates],
+  );
 
-  const registerRow = (tabId: number, el: HTMLElement | null) => {
+  const registerRow = useCallback((tabId: number, el: HTMLElement | null) => {
     if (el) rowEls.current.set(tabId, el);
     else rowEls.current.delete(tabId);
-  };
+  }, []);
 
   const [readLater, setReadLater] = useStorageState<ReadLaterItem[]>('readLater', []);
-  const openingReadIds = useRef(new Set<string>());
 
   // 保存即关 tab（spec 沿用 §5.5）；同 URL 归一化合并在 upsertReadLater 内。
   // 清单类写入一律走函数式更新：以最新已提交清单为基准，
   // 避免延迟提交（退场动画）或连点造成的丢更新/复活（见 useStorageState 注释）
-  const saveReadLater = (tab: TabWithId) => {
-    const url = tab.url;
-    if (!url) return;
-    void setReadLater((list) =>
-      upsertReadLater(
-        list,
-        { url, title: tab.title ?? url, favIconUrl: tab.favIconUrl },
-        Date.now(),
-        crypto.randomUUID(),
-      ),
-    )
-      .then(() => closeTabs([tab.id], t('toast.readLaterSaved')))
-      .catch(reportFailure);
-  };
-
-  // 两种打开方式共用防重入和成功后移除逻辑。
-  const openReadLater = async (item: ReadLaterItem, inNewWindow = false) => {
-    if (openingReadIds.current.has(item.id)) return;
-    openingReadIds.current.add(item.id);
-    try {
-      if (inNewWindow)
-        await createWindowBySetting(settings.newWindowMode, { url: item.url, focused: true });
-      else await chrome.tabs.create({ url: item.url });
-      await setReadLater((list) => removeReadLater(list, item.id));
-    } catch {
-      reportFailure();
-    } finally {
-      openingReadIds.current.delete(item.id);
-    }
-  };
-
-  // 全部打开：一个新窗口开全部并清空清单（spec §5.5）
-  const openAllReadLater = () => {
-    const targets = readLater.filter((item) => !openingReadIds.current.has(item.id));
-    const n = targets.length;
-    if (n === 0) return;
-    const openedIds = new Set(targets.map((item) => item.id));
-    openedIds.forEach((id) => openingReadIds.current.add(id));
-    void createWindowBySetting(settings.newWindowMode, {
-      url: targets.map((x) => x.url),
-      focused: true,
-    })
-      .then(() => setReadLater((list) => list.filter((item) => !openedIds.has(item.id))))
-      .then(() => showToast(t('toast.rlOpenAll', { n })))
-      .catch(reportFailure)
-      .finally(() => openedIds.forEach((id) => openingReadIds.current.delete(id)));
-  };
-
-  // 直接删除：仅退场动画，无音效/纸屑/确认。
-  // 提交延后到动画结束（300ms），期间可能发生别的写入——必须以最新清单为基准，
-  // 否则「300ms 内连删两条」会让先删的那条复活
-  const deleteReadLater = (item: ReadLaterItem, el: HTMLElement | null) => {
-    const commit = () =>
-      void setReadLater((list) => removeReadLater(list, item.id)).catch(() => {
-        if (el) undoAnimateElementOut(el);
-        reportFailure();
-      });
-    if (el) animateElementOut(el, commit);
-    else commit();
-  };
+  const saveReadLater = useCallback(
+    (tab: TabWithId) => {
+      const url = tab.url;
+      if (!url) return;
+      void setReadLater((list) =>
+        upsertReadLater(
+          list,
+          { url, title: tab.title ?? url, favIconUrl: tab.favIconUrl },
+          Date.now(),
+          crypto.randomUUID(),
+        ),
+      )
+        .then(() => closeTabs([tab.id], t('toast.readLaterSaved')))
+        .catch(reportFailure);
+    },
+    [setReadLater, closeTabs, t, reportFailure],
+  );
 
   // 关闭窗口：区块级一次动效；管理页所在窗口只关其他 tab、保留管理页
   const closeWindow = async (win: chrome.windows.Window, sectionEl: HTMLElement | null) => {
@@ -338,6 +296,11 @@ function AppInner({
     }
     await new Promise((resolve) => window.setTimeout(resolve, EXIT_MS));
     try {
+      if (!(await windowMatchesSnapshot(win.id, tabs))) {
+        if (sectionEl) undoAnimateElementOut(sectionEl);
+        showToast(t('toast.windowChanged'));
+        return false;
+      }
       if (containsOwnPage) await chrome.tabs.remove(winVisible.map((x) => x.id));
       else await chrome.windows.remove(win.id);
       return true;
@@ -348,7 +311,12 @@ function AppInner({
     }
   };
 
-  const [sessions, setSessions] = useStorageState<SavedSession[]>('sessions', []);
+  const [sessionsRequested, setSessionsRequested] = useState(false);
+  const [sessions, setSessions] = useStorageState<SavedSession[]>(
+    'sessions',
+    [],
+    sessionsRequested,
+  );
   const searchSessions = useMemo(
     () =>
       mode === 'sessions' && normalizedSearch
@@ -518,22 +486,33 @@ function AppInner({
       }),
     [windows, visibleByWindowId, numberByWindowId, t],
   );
-  const getMoveTargets = (tab: TabWithId): MoveTarget[] =>
-    moveTargets.filter((target) => target.windowId !== tab.windowId);
-
-  const moveTab = async (tab: TabWithId, target: MoveTarget) => {
-    await chrome.tabs.move(tab.id, { windowId: target.windowId, index: -1 });
-    showToast(t('toast.movedToWindow', { n: numberByWindowId.get(target.windowId) ?? 0 }));
-  };
+  const moveTab = useCallback(
+    async (tab: TabWithId, target: MoveTarget) => {
+      try {
+        await chrome.tabs.move(tab.id, { windowId: target.windowId, index: -1 });
+        showToast(t('toast.movedToWindow', { n: numberByWindowId.get(target.windowId) ?? 0 }));
+      } catch {
+        reportFailure();
+      }
+    },
+    [showToast, t, numberByWindowId, reportFailure],
+  );
 
   // 拆到新窗口（spec §5.3）：单 tab 挪进按设置尺寸新建的窗口
-  const splitTab = async (tab: TabWithId) => {
-    await createWindowBySetting(settings.newWindowMode, {
-      tabId: tab.id,
-      sourceWindowId: tab.windowId,
-    });
-    showToast(t('toast.openedNewWindow'));
-  };
+  const splitTab = useCallback(
+    async (tab: TabWithId) => {
+      try {
+        await createWindowBySetting(settings.newWindowMode, {
+          tabId: tab.id,
+          sourceWindowId: tab.windowId,
+        });
+        showToast(t('toast.openedNewWindow'));
+      } catch {
+        reportFailure();
+      }
+    },
+    [settings.newWindowMode, showToast, t, reportFailure],
+  );
 
   // 新建空窗口（设计稿 new-win 幽灵按钮）
   const newWindow = () => {
@@ -631,17 +610,15 @@ function AppInner({
       : searchWindowsWithTabs;
 
   const shared = {
-    now,
     dupGroupByTabId,
     previewByTabId,
     dedupePreview,
     registerRow,
     onActivateFailure: reportFailure,
-    onCloseTab: (tab: TabWithId) => void closeTabs([tab.id]),
-    getMoveTargets,
-    onMove: (tab: TabWithId, target: MoveTarget) => void moveTab(tab, target).catch(reportFailure),
+    onCloseTab: useCallback((tab: TabWithId) => void closeTabs([tab.id]), [closeTabs]),
+    onMove: moveTargets.length > 1 ? moveTab : undefined,
     onReadLater: saveReadLater,
-    onSplit: (tab: TabWithId) => void splitTab(tab).catch(reportFailure),
+    onSplit: splitTab,
     onHoverDup: setHoverDupTabId,
     onDedupe: runGroupDedupe,
   };
@@ -657,7 +634,10 @@ function AppInner({
       <Hero stats={stats} />
       <Toolbar
         mode={mode}
-        onMode={setPickedMode}
+        onMode={(next) => {
+          if (next === 'sessions') setSessionsRequested(true);
+          setPickedMode(next);
+        }}
         dedupeCloseCount={dedupePlan.closeIds.length}
         search={search}
         searchInputRef={searchInputRef}
@@ -708,38 +688,49 @@ function AppInner({
               </div>
             </>
           ) : (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={cardDropCollision}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onDragCancel={() => setDragGhost(null)}
-            >
+            <MoveTargetsContext.Provider value={moveTargets}>
               {mode === 'window' ? (
-                <div className="win-flow">
-                  {previewWindows.map(({ window: w, tabs: winTabs }) => (
-                    <WindowSection
-                      key={w.id}
-                      window={w}
-                      windowNumber={numberByWindowId.get(w.id) ?? 0}
-                      tabs={winTabs}
-                      isCurrent={w.id === currentWindowId}
-                      draggable={!dedupePreview}
-                      visibleLimit={settings.visibleTabs}
-                      expandedKeys={expandedKeys}
-                      onToggleExpand={toggleExpand}
-                      onCloseWindow={closeWindow}
-                      onSaveWindow={saveWindow}
-                      {...shared}
-                    />
-                  ))}
-                  {!dedupePreview && (
-                    <button className="new-win" onClick={newWindow}>
-                      <Icon name="winNew" size={13} />
-                      {t('newWindow')}
-                    </button>
-                  )}
-                </div>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={cardDropCollision}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={() => setDragGhost(null)}
+                >
+                  <div className="win-flow">
+                    {previewWindows.map(({ window: w, tabs: winTabs }) => (
+                      <WindowSection
+                        key={w.id}
+                        window={w}
+                        windowNumber={numberByWindowId.get(w.id) ?? 0}
+                        tabs={winTabs}
+                        isCurrent={w.id === currentWindowId}
+                        draggable={!dedupePreview}
+                        visibleLimit={settings.visibleTabs}
+                        expandedKeys={expandedKeys}
+                        onToggleExpand={toggleExpand}
+                        onCloseWindow={closeWindow}
+                        onSaveWindow={saveWindow}
+                        {...shared}
+                      />
+                    ))}
+                    {!dedupePreview && (
+                      <button className="new-win" onClick={newWindow}>
+                        <Icon name="winNew" size={13} />
+                        {t('newWindow')}
+                      </button>
+                    )}
+                  </div>
+                  <DragOverlay>
+                    {dragGhost && (
+                      <DragGhost
+                        title={dragGhost.title}
+                        url={dragGhost.url}
+                        favIconUrl={dragGhost.favIconUrl}
+                      />
+                    )}
+                  </DragOverlay>
+                </DndContext>
               ) : (
                 <DomainGroupList
                   tabs={searchMergedTabs}
@@ -752,27 +743,17 @@ function AppInner({
                   {...shared}
                 />
               )}
-              <DragOverlay>
-                {dragGhost && (
-                  <DragGhost
-                    title={dragGhost.title}
-                    url={dragGhost.url}
-                    favIconUrl={dragGhost.favIconUrl}
-                  />
-                )}
-              </DragOverlay>
-            </DndContext>
+            </MoveTargetsContext.Provider>
           )}
         </main>
         {readLater.length > 0 && (
           <aside>
-            <ReadLaterSidebar
-              items={readLater}
-              now={now}
-              onOpen={openReadLater}
-              onOpenNewWindow={(item) => void openReadLater(item, true)}
-              onOpenAll={openAllReadLater}
-              onDelete={deleteReadLater}
+            <ReadLaterPanel
+              readLater={readLater}
+              setReadLater={setReadLater}
+              newWindowMode={settings.newWindowMode}
+              showToast={showToast}
+              reportFailure={reportFailure}
             />
           </aside>
         )}
