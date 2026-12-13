@@ -31,7 +31,7 @@ export interface Settings {
   language: 'auto' | Language;
   theme: 'light' | 'dark' | 'auto';
   newWindowMode: 'max' | 'same';
-  visibleTabs: 8 | 12 | 16 | 'all';
+  visibleTabs: 6 | 8 | 12 | 'all';
   /** 管理页打开时进入的视图 */
   defaultView: 'all' | 'window';
 }
@@ -42,13 +42,22 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'auto',
   theme: 'auto',
   newWindowMode: 'same',
-  visibleTabs: 12,
+  visibleTabs: 8,
   defaultView: 'all',
 };
 
-// 旧版本落盘的 settings 缺新增字段，读侧统一经此合并兜底
-export function mergeSettings(partial: Partial<Settings> | undefined): Settings {
-  return { ...DEFAULT_SETTINGS, ...partial };
+type StoredSettings = Partial<Omit<Settings, 'visibleTabs'>> & {
+  visibleTabs?: Settings['visibleTabs'] | 16;
+};
+
+// 旧版本落盘的设置可能缺字段，或仍使用已移除的 16 条选项。
+export function mergeSettings(partial: StoredSettings | undefined): Settings {
+  const { visibleTabs = DEFAULT_SETTINGS.visibleTabs, ...settings } = partial ?? {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
+    visibleTabs: visibleTabs === 16 ? DEFAULT_SETTINGS.visibleTabs : visibleTabs,
+  };
 }
 
 // ===== 稍后阅读纯操作（spec §5.4）=====

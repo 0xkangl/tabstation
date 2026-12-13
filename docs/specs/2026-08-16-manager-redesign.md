@@ -62,7 +62,7 @@ Settings {
   language: 'auto' | 'en' | 'zh-CN'            // 既有，默认 auto
   theme: 'light' | 'dark' | 'auto'             // 新增，默认 auto
   newWindowMode: 'max' | 'same'                // 新增，默认 same（2026-08-16 修订：原默认 max）
-  visibleTabs: 8 | 12 | 16 | 'all'             // 新增，默认 12
+  visibleTabs: 6 | 8 | 12 | 'all'             // 默认 8
 }
 ```
 
@@ -72,10 +72,12 @@ Settings {
 | 行为 | 管理页单例 | 单选：全浏览器一个 / 每窗口一个 | 既有逻辑 |
 | 行为 | 保存会话后关闭窗口 | 开关 | 既有逻辑 |
 | 行为 | 新窗口默认行为 | 下拉：随当前窗口同尺寸（默认） / 全屏 | 见 §5.3 |
-| 行为 | 每个窗口默认展示条数 | 下拉：5 / 8 / 12 / 全部显示 | 见 §5.2 |
+| 行为 | 每个区块默认展示条数 | 下拉：6 / 8（默认） / 12 / 全部显示 | 见 §5.2 |
 | 语言 | 界面语言 | 下拉：自动 / 简体中文 / English | 既有 i18n |
 | 快捷键 | 打开管理页 | 只读 kbd 展示当前绑定 + 「在 Chrome 中修改」按钮（打开 `chrome://extensions/shortcuts`） | — |
 | 关于 | — | 品牌标记 + 「Tab Station · 标签工作站」 + 「版本 x.y.z · Chrome 扩展 (Manifest V3)」 | — |
+
+展示条数缺失或旧设置为 16 时，按默认值 8 展示。已有的有效选择继续生效。
 
 快捷键展示应读 `chrome.commands.getAll()` 的实际绑定而非硬编码 ⌘⇧E。
 

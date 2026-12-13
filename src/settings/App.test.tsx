@@ -180,19 +180,48 @@ describe('设置页', () => {
     expect(screen.queryByText('主题已切换')).not.toBeInTheDocument();
   });
 
-  it('展示条数：选 16 落盘为数字，选全部落盘为 all', async () => {
+  it('展示条数默认选中 8 条，提供 6、8、12 条和全部显示', async () => {
+    render(<App />);
+
+    const select = await screen.findByRole('combobox', { name: '每个区块默认展示条数' });
+    expect(select).toHaveValue('8');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['6 条', '8 条（默认）', '12 条', '全部显示']);
+  });
+
+  it('展示条数：选 6 落盘为数字，选全部落盘为 all', async () => {
+    const user = userEvent.setup();
     const { storageData } = getChromeMock();
     render(<App />);
-    const select = screen.getByLabelText('每个区块默认展示条数');
-    await userEvent.selectOptions(select, '16');
-    await waitFor(() =>
-      expect((storageData.settings as { visibleTabs: unknown }).visibleTabs).toBe(16),
-    );
-    await userEvent.selectOptions(select, 'all');
-    await waitFor(() =>
-      expect((storageData.settings as { visibleTabs: unknown }).visibleTabs).toBe('all'),
-    );
+    const select = screen.getByRole('combobox', { name: '每个区块默认展示条数' });
+
+    await user.selectOptions(select, '6');
+    await waitFor(() => expect(storageData.settings).toMatchObject({ visibleTabs: 6 }));
+
+    await user.selectOptions(select, 'all');
+    await waitFor(() => expect(storageData.settings).toMatchObject({ visibleTabs: 'all' }));
   });
+
+  it.each([
+    { savedLimit: 16, selectedLimit: '8' },
+    { savedLimit: 12, selectedLimit: '12' },
+  ])(
+    '已保存的展示条数 $savedLimit 加载后选中 $selectedLimit',
+    async ({ savedLimit, selectedLimit }) => {
+      const { storageData } = getChromeMock();
+      storageData.settings = { language: 'en', visibleTabs: savedLimit };
+
+      render(<App />);
+
+      const select = await screen.findByRole('combobox', {
+        name: 'Default visible tabs per block',
+      });
+      expect(select).toHaveValue(selectedLimit);
+    },
+  );
 
   it('默认视图：默认全部模式，切窗口模式落盘（default-view spec）', async () => {
     const { storageData } = getChromeMock();

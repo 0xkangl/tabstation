@@ -61,14 +61,14 @@ describe('App', () => {
     const user = userEvent.setup();
     seedTwoWindows();
     const { storageData } = getChromeMock();
-    storageData.settings = { theme: 'light', visibleTabs: 16 };
+    storageData.settings = { theme: 'light', visibleTabs: 12 };
     render(<App />);
     await screen.findByText('A1');
 
     await user.click(screen.getByRole('button', { name: '切换至深色' }));
 
     expect(await screen.findByRole('button', { name: '切换至浅色' })).toBeInTheDocument();
-    expect(storageData.settings).toMatchObject({ theme: 'dark', visibleTabs: 16 });
+    expect(storageData.settings).toMatchObject({ theme: 'dark', visibleTabs: 12 });
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 

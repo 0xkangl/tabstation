@@ -258,7 +258,7 @@ describe('mergeSettings', () => {
       language: 'en',
       theme: 'auto',
       newWindowMode: 'same',
-      visibleTabs: 12,
+      visibleTabs: 8,
       defaultView: 'all',
     });
   });
