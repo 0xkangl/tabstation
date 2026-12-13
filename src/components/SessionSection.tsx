@@ -19,13 +19,12 @@ import {
   type SessionDragData,
 } from '../lib/dnd';
 import { foldTabs } from '../lib/fold';
-import { hostnameOf } from '../lib/grouping';
 import type { SavedSession, SessionTab, Settings } from '../lib/storage';
 import DragGhost from './DragGhost';
-import Favicon from './Favicon';
+import Favicon, { FaviconStack } from './Favicon';
 import { GripIcon, Icon } from './icons';
 
-export interface SessionSectionProps {
+interface SessionSectionProps {
   sessions: SavedSession[];
   visibleLimit: Settings['visibleTabs'];
   expandedKeys: ReadonlySet<string>;
@@ -164,17 +163,6 @@ function SessionBlock({
     if (draft.trim() && draft !== session.name) onRename(session, draft.trim());
   };
 
-  // favicon 叠层：按域名去重后最多 4 个（同窗口区块头）
-  const stackKeys = new Set<string>();
-  const stack: SessionTab[] = [];
-  for (const tab of session.tabs) {
-    const key = hostnameOf(tab.url);
-    if (stackKeys.has(key)) continue;
-    stackKeys.add(key);
-    stack.push(tab);
-    if (stack.length >= 4) break;
-  }
-
   const foldKey = `s${session.id}`;
   const fold = foldTabs(session.tabs, visibleLimit, expandedKeys.has(foldKey));
 
@@ -200,11 +188,7 @@ function SessionBlock({
         ) : (
           <span className="win-title">{session.name}</span>
         )}
-        <span className="fav-stack">
-          {stack.map((tab) => (
-            <Favicon key={tab.url} url={tab.url} favIconUrl={tab.favIconUrl} />
-          ))}
-        </span>
+        <FaviconStack tabs={session.tabs} />
         <span className="win-meta num">{t('window.tabCount', { n: session.tabs.length })}</span>
         <span className="win-acts">
           <TooltipButton

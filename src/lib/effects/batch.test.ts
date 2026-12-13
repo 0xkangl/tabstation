@@ -21,7 +21,8 @@ describe('closeTabsWithEffect', () => {
   });
 
   it('空列表：无任何副作用', async () => {
-    await closeTabsWithEffect([]);
+    await expect(closeTabsWithEffect([])).resolves.toBe(true);
+    expect(getChromeMock().chromeMock.tabs.remove).not.toHaveBeenCalled();
     expect(playCloseSound).not.toHaveBeenCalled();
   });
 
@@ -41,7 +42,7 @@ describe('closeTabsWithEffect', () => {
 
     expect(chromeMock.tabs.remove).not.toHaveBeenCalled();
     vi.advanceTimersByTime(300); // 最后一行的退场动画
-    await done;
+    await expect(done).resolves.toBe(true);
     expect(chromeMock.tabs.remove).toHaveBeenCalledWith([1, 2, 3]);
   });
 
@@ -68,12 +69,12 @@ describe('closeTabsWithEffect', () => {
     expect(chromeMock.tabs.remove).toHaveBeenCalledWith([7]);
   });
 
-  it('tab 在动画期间被手动关闭导致 remove reject：不抛出，Promise 正常 resolve', async () => {
+  it('tab 在动画期间被手动关闭导致 remove reject：不抛出，返回 false', async () => {
     const { chromeMock } = getChromeMock();
     chromeMock.tabs.remove.mockRejectedValueOnce(new Error('No tab with id: 2'));
     const done = closeTabsWithEffect([entry(2)]);
     vi.advanceTimersByTime(300);
-    await expect(done).resolves.toBeUndefined();
+    await expect(done).resolves.toBe(false);
   });
 
   it('remove 整批 reject：本批次仍开着的行摘掉 .closing，不留幽灵行', async () => {

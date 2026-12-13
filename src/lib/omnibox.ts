@@ -157,7 +157,7 @@ export function parseContent(content: string): { kind: OmniItem['kind']; id: str
 
 // 三态默认建议文案；background 按语言现场 translate() 后传入，
 // 未传时落回中文默认值——与 spec §5.3 字面表格一致
-export interface DefaultSuggestionStrings {
+interface DefaultSuggestionStrings {
   empty: string;
   found: string;
   none: string;

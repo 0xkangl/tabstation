@@ -5,7 +5,7 @@ import { formatRelative, lastAccessedDisplay } from '../lib/time';
 import Favicon from './Favicon';
 import { Icon } from './icons';
 
-export interface ReadLaterSidebarProps {
+interface ReadLaterSidebarProps {
   items: ReadLaterItem[];
   now: number;
   onOpen: (item: ReadLaterItem) => void;

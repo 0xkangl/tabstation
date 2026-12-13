@@ -24,7 +24,7 @@ function renderRow(ui: React.ReactElement) {
 const noop = () => undefined;
 
 describe('TabRow', () => {
-  it('展示标题、域名、固定标记与 ×N 徽标', () => {
+  it('展示标题、URL 副标题、固定标记与 ×N 徽标', () => {
     const tab = makeTab({
       title: 'My Page',
       url: 'https://www.a.com/p',
@@ -42,7 +42,7 @@ describe('TabRow', () => {
       />,
     );
     expect(screen.getByText('My Page')).toBeInTheDocument();
-    expect(screen.getByText('www.a.com')).toBeInTheDocument();
+    expect(screen.getByText('www.a.com/p')).toHaveAttribute('title', 'https://www.a.com/p');
     expect(screen.getByTitle('固定标签')).toBeInTheDocument();
     expect(screen.getByText('×2')).toBeInTheDocument();
   });

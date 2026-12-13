@@ -1,6 +1,6 @@
 import type { Settings } from './storage';
 
-export interface NewWindowOpts {
+interface NewWindowOpts {
   /** 把既有 tab 挪进新窗口（拆窗）；与 url 互斥 */
   tabId?: number;
   /** 在新窗口打开的 URL（稍后阅读 / 会话恢复 / 新建空窗口时省略） */

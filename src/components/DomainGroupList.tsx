@@ -1,39 +1,19 @@
 import TooltipButton from './TooltipButton';
 import { useMemo } from 'react';
-import type { DuplicateGroup, TabWithId } from '../lib/dedupe';
+import type { TabWithId } from '../lib/dedupe';
 import { useT } from '../i18n';
 import { groupByDomain } from '../lib/grouping';
-import { foldTabs } from '../lib/fold';
-import type { Settings } from '../lib/storage';
 import { Icon } from './icons';
-import type { MoveTarget } from './MoveMenu';
 import Favicon from './Favicon';
-import TabRow from './TabRow';
+import TabList, { type TabListProps } from './TabList';
 
-export interface DomainActionHandlers {
+interface DomainActionHandlers {
   onDomainReadLater: (tabs: TabWithId[]) => void;
   onDomainSplit: (tabs: TabWithId[]) => void;
   onDomainCloseAll: (tabs: TabWithId[]) => void;
 }
 
-export interface DomainGroupListProps extends DomainActionHandlers {
-  tabs: TabWithId[];
-  now: number;
-  dupGroupByTabId: ReadonlyMap<number, DuplicateGroup>;
-  previewByTabId: Map<number, 'keep' | 'close'>;
-  dedupePreview: boolean;
-  visibleLimit: Settings['visibleTabs'];
-  expandedKeys: ReadonlySet<string>;
-  onToggleExpand: (key: string) => void;
-  registerRow: (tabId: number, el: HTMLElement | null) => void;
-  onCloseTab: (tab: TabWithId) => void;
-  getMoveTargets?: (tab: TabWithId) => MoveTarget[];
-  onMove?: (tab: TabWithId, target: MoveTarget) => void;
-  onReadLater?: (tab: TabWithId) => void;
-  onSplit?: (tab: TabWithId) => void;
-  onHoverDup?: (tabId: number | null) => void;
-  onDedupe?: (tab: TabWithId) => void;
-}
+type DomainGroupListProps = TabListProps & DomainActionHandlers;
 
 // 域名行批量操作组（spec §5.1）：稍后阅读 / 拆窗 / 关闭，悬停浮现
 function DomainActs({
@@ -72,7 +52,7 @@ function DomainActs({
 
 // 域名视图（spec §5.1，仅全部模式）：按 hostname 聚合、注册域排序、两行式标签行、只读不可拖
 export default function DomainGroupList(props: DomainGroupListProps) {
-  const { tabs, dedupePreview, previewByTabId, visibleLimit, expandedKeys, onToggleExpand } = props;
+  const { tabs, dedupePreview, previewByTabId } = props;
   const t = useT();
   const label = (key: string) =>
     key === '#chrome'
@@ -99,29 +79,6 @@ export default function DomainGroupList(props: DomainGroupListProps) {
     [domainGroups, dedupePreview, previewByTabId],
   );
 
-  const rows = (groupTabs: TabWithId[], groupHost: string) =>
-    groupTabs.map((tab) => (
-      <TabRow
-        key={tab.id}
-        tab={tab}
-        now={props.now}
-        dupCount={props.dupGroupByTabId.get(tab.id)?.tabs.length}
-        dupPreview={previewByTabId.get(tab.id)}
-        draggable={false}
-        subUrl
-        groupHost={groupHost}
-        noFav
-        registerRow={props.registerRow}
-        onClose={props.onCloseTab}
-        getMoveTargets={props.getMoveTargets}
-        onMove={props.onMove}
-        onReadLater={props.onReadLater}
-        onSplit={props.onSplit}
-        onHoverDup={props.onHoverDup}
-        onDedupe={props.onDedupe}
-      />
-    ));
-
   const headFavicon = (groupTabs: TabWithId[], key: string) => {
     // 组内任一有声明图标的 tab 代表整组（spec §5.1）
     const rep = groupTabs.find((x) => x.favIconUrl) ?? groupTabs[0];
@@ -137,42 +94,24 @@ export default function DomainGroupList(props: DomainGroupListProps) {
   // 每域名一个区块，大屏双列瀑布 + 折叠
   return (
     <div className="dom-flow">
-      {groups.map((g) => {
-        const foldKey = `d${g.key}`;
-        const fold = dedupePreview
-          ? { shown: g.tabs, hiddenCount: 0, expanded: false }
-          : // 重复组成员豁免折叠（spec 2026-08-17-dup-fold-exemption）
-            foldTabs(g.tabs, visibleLimit, expandedKeys.has(foldKey), (tab) =>
-              props.dupGroupByTabId.has(tab.id),
-            );
-        return (
-          <section className="win-block" key={g.key}>
-            <div className="win-head">
-              <span className="win-title">
-                {headFavicon(g.tabs, g.key)}
-                <span className="dom-name">{label(g.key)}</span>
-              </span>
-              <span className="win-meta num">{t('window.tabCount', { n: g.tabs.length })}</span>
-              <DomainActs
-                tabs={g.tabs}
-                onDomainReadLater={props.onDomainReadLater}
-                onDomainSplit={props.onDomainSplit}
-                onDomainCloseAll={props.onDomainCloseAll}
-              />
-            </div>
-            <ul className="tab-list">
-              {rows(fold.shown, g.key)}
-              {fold.hiddenCount > 0 && (
-                <li className="more-row">
-                  <button className="more-btn num" onClick={() => onToggleExpand(foldKey)}>
-                    {fold.expanded ? t('more.collapse') : t('more.expand', { n: fold.hiddenCount })}
-                  </button>
-                </li>
-              )}
-            </ul>
-          </section>
-        );
-      })}
+      {groups.map((g) => (
+        <section className="win-block" key={g.key}>
+          <div className="win-head">
+            <span className="win-title">
+              {headFavicon(g.tabs, g.key)}
+              <span className="dom-name">{label(g.key)}</span>
+            </span>
+            <span className="win-meta num">{t('window.tabCount', { n: g.tabs.length })}</span>
+            <DomainActs
+              tabs={g.tabs}
+              onDomainReadLater={props.onDomainReadLater}
+              onDomainSplit={props.onDomainSplit}
+              onDomainCloseAll={props.onDomainCloseAll}
+            />
+          </div>
+          <TabList {...props} tabs={g.tabs} foldKey={`d${g.key}`} groupHost={g.key} />
+        </section>
+      ))}
     </div>
   );
 }

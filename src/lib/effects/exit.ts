@@ -3,7 +3,7 @@ export const EXIT_MS = 300;
 
 export function animateElementOut(el: HTMLElement, onDone?: () => void): void {
   el.classList.add('closing');
-  window.setTimeout(() => onDone?.(), EXIT_MS);
+  if (onDone) window.setTimeout(onDone, EXIT_MS);
 }
 
 // 退场失败回滚：底层 remove 整体 reject 时，元素其实并未真正关闭，

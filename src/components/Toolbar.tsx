@@ -4,7 +4,7 @@ import { Icon } from './icons';
 
 export type Mode = 'all' | 'window' | 'sessions';
 
-export interface ToolbarProps {
+interface ToolbarProps {
   mode: Mode;
   onMode: (m: Mode) => void;
   /** 去重待关数；0 = 无重复，按钮不渲染（设计稿规则） */

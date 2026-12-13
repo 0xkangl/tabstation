@@ -13,11 +13,32 @@ export default function Favicon({
   favIconUrl?: string;
   host?: string;
 }) {
-  // 记「哪个 URL 失败了」而非布尔位：tab 导航到新站点后 favIconUrl 会换，
-  // 布尔位会把新图标一起判死、永久退到 _favicon 回退
-  const [failedUrl, setFailedUrl] = useState<string | undefined>(undefined);
-  const declaredFailed = favIconUrl !== undefined && favIconUrl === failedUrl;
-  const src = favIconUrl && !declaredFailed ? favIconUrl : url ? faviconUrl(url) : undefined;
-  if (!src) return <LetterBadge host={host ?? (hostnameOf(url) || '?')} />;
-  return <img className="favicon" src={src} alt="" onError={() => setFailedUrl(favIconUrl)} />;
+  // 分别记住失败的地址，换站点后仍可尝试新图标。
+  const [failedIcon, setFailedIcon] = useState<string>();
+  const [failedPage, setFailedPage] = useState<string>();
+  if (favIconUrl && favIconUrl !== failedIcon) {
+    return (
+      <img className="favicon" src={favIconUrl} alt="" onError={() => setFailedIcon(favIconUrl)} />
+    );
+  }
+  if (url && url !== failedPage) {
+    return (
+      <img className="favicon" src={faviconUrl(url)} alt="" onError={() => setFailedPage(url)} />
+    );
+  }
+  return <LetterBadge host={host ?? (hostnameOf(url) || '?')} />;
+}
+
+// 窗口和已保存窗口均按主机去重，保留前四个站点。
+export function FaviconStack({ tabs }: { tabs: readonly { url?: string; favIconUrl?: string }[] }) {
+  const hosts = new Set<string>();
+  const icons = [];
+  for (const tab of tabs) {
+    const host = hostnameOf(tab.url);
+    if (hosts.has(host)) continue;
+    hosts.add(host);
+    icons.push(<Favicon key={host} url={tab.url} favIconUrl={tab.favIconUrl} />);
+    if (icons.length === 4) break;
+  }
+  return <span className="fav-stack">{icons}</span>;
 }

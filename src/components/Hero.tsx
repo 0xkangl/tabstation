@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLanguage, useT } from '../i18n';
 
-export interface HeroStats {
+interface HeroStats {
   windows: number;
   tabs: number;
   domains: number;

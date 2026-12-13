@@ -1,6 +1,6 @@
 import type { Settings } from './storage';
 
-export interface FoldResult<T> {
+interface FoldResult<T> {
   shown: T[];
   /** 折叠中的行数；0 = 无需 more 行 */
   hiddenCount: number;

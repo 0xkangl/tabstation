@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 
 // 全套 monoline 图标：1.7px 描边、currentColor
 
-export type IconName =
+type IconName =
   | 'sun'
   | 'moon'
   | 'gear'

@@ -227,12 +227,17 @@ function AppInner({
   };
   const reportFailure = () => showToast(t('toast.operationFailed'));
 
-  const closeDuplicates = (ids: number[]) => {
+  const closeTabs = async (ids: number[], success?: string) => {
     if (!ids.length) return;
-    void closeTabsWithEffect(
-      ids.map((id) => ({ tabId: id, el: rowEls.current.get(id) ?? null })),
-    ).then(() => showToast(t('toast.dedupeDone', { n: ids.length })));
+    const closed = await closeTabsWithEffect(
+      ids.map((tabId) => ({ tabId, el: rowEls.current.get(tabId) ?? null })),
+    );
+    if (!closed) reportFailure();
+    else if (success) showToast(success);
   };
+
+  const closeDuplicates = (ids: number[]) =>
+    void closeTabs(ids, t('toast.dedupeDone', { n: ids.length }));
 
   const runDedupe = () => {
     setDedupePreview(false);
@@ -252,9 +257,6 @@ function AppInner({
     else rowEls.current.delete(tabId);
   };
 
-  const closeTab = (tab: TabWithId) =>
-    void closeTabsWithEffect([{ tabId: tab.id, el: rowEls.current.get(tab.id) ?? null }]);
-
   const [readLater, setReadLater] = useStorageState<ReadLaterItem[]>('readLater', []);
   const openingReadIds = useRef(new Set<string>());
 
@@ -272,30 +274,24 @@ function AppInner({
         crypto.randomUUID(),
       ),
     )
-      .then(() => closeTabsWithEffect([{ tabId: tab.id, el: rowEls.current.get(tab.id) ?? null }]))
-      .then(() => showToast(t('toast.readLaterSaved')))
+      .then(() => closeTabs([tab.id], t('toast.readLaterSaved')))
       .catch(reportFailure);
   };
 
-  // 打开即移除（沿用旧 spec）
-  const openReadLater = (item: ReadLaterItem) => {
+  // 两种打开方式共用防重入和成功后移除逻辑。
+  const openReadLater = async (item: ReadLaterItem, inNewWindow = false) => {
     if (openingReadIds.current.has(item.id)) return;
     openingReadIds.current.add(item.id);
-    void chrome.tabs
-      .create({ url: item.url })
-      .then(() => setReadLater((list) => removeReadLater(list, item.id)))
-      .catch(reportFailure)
-      .finally(() => openingReadIds.current.delete(item.id));
-  };
-
-  // 新窗口打开：语义同「打开」，即从清单移除；尺寸遵循设置（spec §5.3）
-  const openReadLaterNewWindow = (item: ReadLaterItem) => {
-    if (openingReadIds.current.has(item.id)) return;
-    openingReadIds.current.add(item.id);
-    void createWindowBySetting(settings.newWindowMode, { url: item.url, focused: true })
-      .then(() => setReadLater((list) => removeReadLater(list, item.id)))
-      .catch(reportFailure)
-      .finally(() => openingReadIds.current.delete(item.id));
+    try {
+      if (inNewWindow)
+        await createWindowBySetting(settings.newWindowMode, { url: item.url, focused: true });
+      else await chrome.tabs.create({ url: item.url });
+      await setReadLater((list) => removeReadLater(list, item.id));
+    } catch {
+      reportFailure();
+    } finally {
+      openingReadIds.current.delete(item.id);
+    }
   };
 
   // 全部打开：一个新窗口开全部并清空清单（spec §5.5）
@@ -329,7 +325,8 @@ function AppInner({
   };
 
   // 关闭窗口：区块级一次动效；管理页所在窗口只关其他 tab、保留管理页
-  const closeWindow = (win: chrome.windows.Window, sectionEl: HTMLElement | null) => {
+  const closeWindow = async (win: chrome.windows.Window, sectionEl: HTMLElement | null) => {
+    if (win.id === undefined) return false;
     const winVisible = tabsOfWindow(win.id);
     // 自有页面不被关闭类操作波及：窗口含任一自有页面（管理页/设置页）时只关其余 tab
     const containsOwnPage = tabs.some((x) => x.windowId === win.id && x.url?.startsWith(extBase));
@@ -339,21 +336,16 @@ function AppInner({
       shootConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
       animateElementOut(sectionEl);
     }
-    window.setTimeout(() => {
-      if (containsOwnPage) {
-        void chrome.tabs.remove(winVisible.map((x) => x.id)).catch(() => {
-          // 动画期间用户可能已手动关闭这些 tab，remove 会 reject；
-          // 吞掉即可——useTabs 的事件驱动刷新会自愈状态
-          // 但整个区块已经带上 .closing，remove 失败意味着窗口其实还活着，
-          // 不摘掉的话这个区块会永久消失
-          if (sectionEl) undoAnimateElementOut(sectionEl);
-        });
-      } else if (win.id !== undefined) {
-        void chrome.windows.remove(win.id).catch(() => {
-          if (sectionEl) undoAnimateElementOut(sectionEl);
-        });
-      }
-    }, EXIT_MS);
+    await new Promise((resolve) => window.setTimeout(resolve, EXIT_MS));
+    try {
+      if (containsOwnPage) await chrome.tabs.remove(winVisible.map((x) => x.id));
+      else await chrome.windows.remove(win.id);
+      return true;
+    } catch {
+      if (sectionEl) undoAnimateElementOut(sectionEl);
+      reportFailure();
+      return false;
+    }
   };
 
   const [sessions, setSessions] = useStorageState<SavedSession[]>('sessions', []);
@@ -424,10 +416,10 @@ function AppInner({
         tabs: snapshot,
       },
     ])
-      .then(() => {
+      .then(async () => {
         const n = numberByWindowId.get(win.id) ?? 0;
         if (settings.closeWindowAfterSave) {
-          closeWindow(win, null);
+          if (!(await closeWindow(win, null))) return;
           showToast(t('toast.sessionSavedClosed', { n }));
         } else {
           showToast(t('toast.sessionSaved', { n }));
@@ -491,7 +483,10 @@ function AppInner({
       e.active.data.current as DragTabData,
       (e.over?.data.current as DragTabData | undefined) ?? null,
     );
-    if (move) void chrome.tabs.move(move.tabId, { windowId: move.windowId, index: move.index });
+    if (move)
+      void chrome.tabs
+        .move(move.tabId, { windowId: move.windowId, index: move.index })
+        .catch(reportFailure);
   };
 
   // 展示条数折叠的展开集合（会话内存状态，不落盘）
@@ -542,8 +537,9 @@ function AppInner({
 
   // 新建空窗口（设计稿 new-win 幽灵按钮）
   const newWindow = () => {
-    void createWindowBySetting(settings.newWindowMode, {});
-    showToast(t('toast.newWindow'));
+    void createWindowBySetting(settings.newWindowMode)
+      .then(() => showToast(t('toast.newWindow')))
+      .catch(reportFailure);
   };
 
   // ===== 域名批量操作（spec §5.1）=====
@@ -571,11 +567,11 @@ function AppInner({
       ),
     )
       .then(() =>
-        closeTabsWithEffect(
-          targets.map((x) => ({ tabId: x.id, el: rowEls.current.get(x.id) ?? null })),
+        closeTabs(
+          targets.map((tab) => tab.id),
+          t('toast.domReadLater', { host, n: targets.length }),
         ),
       )
-      .then(() => showToast(t('toast.domReadLater', { host, n: targets.length })))
       .catch(reportFailure);
   };
 
@@ -586,9 +582,10 @@ function AppInner({
       return;
     }
     const host = domainHostLabel(targets);
-    void closeTabsWithEffect(
-      targets.map((x) => ({ tabId: x.id, el: rowEls.current.get(x.id) ?? null })),
-    ).then(() => showToast(t('toast.domClosed', { host, n: targets.length })));
+    void closeTabs(
+      targets.map((tab) => tab.id),
+      t('toast.domClosed', { host, n: targets.length }),
+    );
   };
 
   // 整域名拆到新窗口：含 pinned（设计稿语义）；move 后还原 pinned 态
@@ -627,7 +624,6 @@ function AppInner({
   const noSearchResults =
     normalizedSearch !== '' &&
     (mode === 'sessions' ? searchSessions.length === 0 : searchWindowsWithTabs.length === 0);
-  const draggable = mode === 'window' && !dedupePreview;
   // 去重预览时无成员的窗口区块整体隐藏
   const previewWindows =
     mode === 'window' && dedupePreview
@@ -640,16 +636,14 @@ function AppInner({
     previewByTabId,
     dedupePreview,
     registerRow,
-    onCloseTab: closeTab,
+    onActivateFailure: reportFailure,
+    onCloseTab: (tab: TabWithId) => void closeTabs([tab.id]),
     getMoveTargets,
     onMove: (tab: TabWithId, target: MoveTarget) => void moveTab(tab, target).catch(reportFailure),
     onReadLater: saveReadLater,
     onSplit: (tab: TabWithId) => void splitTab(tab).catch(reportFailure),
     onHoverDup: setHoverDupTabId,
     onDedupe: runGroupDedupe,
-    onDomainReadLater: domainReadLater,
-    onDomainSplit: (batch: TabWithId[]) => void domainSplit(batch).catch(reportFailure),
-    onDomainCloseAll: domainCloseAll,
   };
 
   return (
@@ -722,35 +716,36 @@ function AppInner({
               onDragCancel={() => setDragGhost(null)}
             >
               {mode === 'window' ? (
-                <>
-                  <div className="win-flow">
-                    {previewWindows.map(({ window: w, tabs: winTabs }) => (
-                      <WindowSection
-                        key={w.id}
-                        window={w}
-                        windowNumber={numberByWindowId.get(w.id) ?? 0}
-                        tabs={winTabs}
-                        isCurrent={w.id === currentWindowId}
-                        draggable={draggable}
-                        visibleLimit={settings.visibleTabs}
-                        expandedKeys={expandedKeys}
-                        onToggleExpand={toggleExpand}
-                        onCloseWindow={closeWindow}
-                        onSaveWindow={saveWindow}
-                        {...shared}
-                      />
-                    ))}
-                    {!dedupePreview && (
-                      <button className="new-win" onClick={newWindow}>
-                        <Icon name="winNew" size={13} />
-                        {t('newWindow')}
-                      </button>
-                    )}
-                  </div>
-                </>
+                <div className="win-flow">
+                  {previewWindows.map(({ window: w, tabs: winTabs }) => (
+                    <WindowSection
+                      key={w.id}
+                      window={w}
+                      windowNumber={numberByWindowId.get(w.id) ?? 0}
+                      tabs={winTabs}
+                      isCurrent={w.id === currentWindowId}
+                      draggable={!dedupePreview}
+                      visibleLimit={settings.visibleTabs}
+                      expandedKeys={expandedKeys}
+                      onToggleExpand={toggleExpand}
+                      onCloseWindow={closeWindow}
+                      onSaveWindow={saveWindow}
+                      {...shared}
+                    />
+                  ))}
+                  {!dedupePreview && (
+                    <button className="new-win" onClick={newWindow}>
+                      <Icon name="winNew" size={13} />
+                      {t('newWindow')}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <DomainGroupList
                   tabs={searchMergedTabs}
+                  onDomainReadLater={domainReadLater}
+                  onDomainSplit={(batch) => void domainSplit(batch).catch(reportFailure)}
+                  onDomainCloseAll={domainCloseAll}
                   visibleLimit={settings.visibleTabs}
                   expandedKeys={expandedKeys}
                   onToggleExpand={toggleExpand}
@@ -775,7 +770,7 @@ function AppInner({
               items={readLater}
               now={now}
               onOpen={openReadLater}
-              onOpenNewWindow={openReadLaterNewWindow}
+              onOpenNewWindow={(item) => void openReadLater(item, true)}
               onOpenAll={openAllReadLater}
               onDelete={deleteReadLater}
             />

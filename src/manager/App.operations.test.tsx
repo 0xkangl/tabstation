@@ -69,6 +69,121 @@ describe('保存与关闭的异步顺序', () => {
   });
 });
 
+// docs/specs/2026-12-13-manager-cleanup.md
+describe('浏览器操作完成后反馈结果', () => {
+  it.each(['聚焦窗口失败', '激活标签失败'])('点击标签时%s，提示失败', async (stage) => {
+    const { chromeMock } = seed();
+    const focusFailed = stage === '聚焦窗口失败';
+    const update = focusFailed ? chromeMock.windows.update : chromeMock.tabs.update;
+    update.mockRejectedValueOnce(new Error('Update failed'));
+    render(<App />);
+
+    await userEvent.click(await screen.findByText('Source'));
+
+    expect(chromeMock.windows.update).toHaveBeenCalledWith(1, { focused: true });
+    if (focusFailed) expect(chromeMock.tabs.update).not.toHaveBeenCalled();
+    else expect(chromeMock.tabs.update).toHaveBeenCalledWith(1, { active: true });
+    expect(await screen.findByText('操作失败，请重试')).toBeInTheDocument();
+  });
+
+  it('拖拽移动失败时提示失败', async () => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window' };
+    chromeMock.tabs.query.mockResolvedValue([
+      makeTab({ id: 1, title: 'Source' }),
+      makeTab({ id: 2, title: 'Target', index: 1, url: 'https://b.com/' }),
+    ]);
+    chromeMock.tabs.move.mockRejectedValueOnce(new Error('Move failed'));
+    render(<App />);
+    const source = await screen.findByText('Source');
+    const target = screen.getByText('Target').closest('li')!;
+    // jsdom 不计算布局，给目标行设置可命中的矩形。
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 100, 40));
+
+    vi.useFakeTimers();
+    fireEvent.pointerDown(source, { isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(document, { clientX: 10, clientY: 20 });
+    fireEvent.pointerMove(document, { clientX: 10, clientY: 60 });
+    fireEvent.pointerUp(document, { clientX: 10, clientY: 60 });
+    // dnd-kit 延迟 50ms 移除拦截点击的文档监听器，避免影响下一个用例。
+    await act(() => vi.advanceTimersByTimeAsync(50));
+
+    expect(chromeMock.tabs.move).toHaveBeenCalledWith(1, { windowId: 1, index: 1 });
+    expect(screen.getByText('操作失败，请重试')).toBeInTheDocument();
+  });
+
+  it('新建窗口等待创建完成才提示成功', async () => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window' };
+    let complete!: (win: Awaited<ReturnType<typeof chromeMock.windows.create>>) => void;
+    chromeMock.windows.create.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    render(<App />);
+
+    await screen.findByText('Source');
+    await userEvent.click(screen.getByRole('button', { name: '新建窗口' }));
+    await waitFor(() => expect(chromeMock.windows.create).toHaveBeenCalledOnce());
+    expect(screen.queryByText('已新建窗口')).not.toBeInTheDocument();
+
+    await act(async () => complete({ id: 2, tabs: [] }));
+    expect(screen.getByText('已新建窗口')).toBeInTheDocument();
+  });
+
+  it('新建窗口被拒绝时提示失败', async () => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window' };
+    chromeMock.windows.create.mockRejectedValueOnce(new Error('Create failed'));
+    render(<App />);
+
+    await screen.findByText('Source');
+    await userEvent.click(screen.getByRole('button', { name: '新建窗口' }));
+
+    expect(await screen.findByText('操作失败，请重试')).toBeInTheDocument();
+    expect(screen.queryByText('已新建窗口')).not.toBeInTheDocument();
+  });
+
+  it('保存后关闭窗口失败时保留快照，不提前提示已关闭', async () => {
+    const { chromeMock, storageData } = seed();
+    storageData.settings = { defaultView: 'window', closeWindowAfterSave: true };
+    chromeMock.windows.remove.mockRejectedValueOnce(new Error('Remove failed'));
+    render(<App />);
+    const button = await screen.findByRole('button', { name: '保存窗口' });
+    vi.useFakeTimers();
+
+    fireEvent.click(button);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.queryByText(/已保存并关闭窗口/)).not.toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText('操作失败，请重试')).toBeInTheDocument();
+    expect(storageData.sessions).toMatchObject([{ tabs: [{ url: 'https://a.com/' }] }]);
+  });
+
+  it.each([
+    ['关闭标签页', false],
+    ['关闭该域名全部标签页（固定标签除外）', false],
+    ['收进稍后阅读（保存并关闭）', true],
+    ['全部收进稍后阅读（保存并关闭，固定与非网页标签除外）', true],
+  ] as const)('%s：关闭失败恢复行并保留已写入的数据', async (title, saved) => {
+    const { chromeMock, storageData } = seed();
+    chromeMock.tabs.remove.mockRejectedValueOnce(new Error('Remove failed'));
+    render(<App />);
+    const row = (await screen.findByText('Source')).closest('li');
+    vi.useFakeTimers();
+
+    fireEvent.click(screen.getByRole('button', { name: title }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(chromeMock.tabs.remove).toHaveBeenCalledWith([1]);
+    expect(row).not.toHaveClass('closing');
+    expect(screen.getByText('操作失败，请重试')).toBeInTheDocument();
+    if (saved) expect(storageData.readLater).toMatchObject([{ url: 'https://a.com/' }]);
+  });
+});
+
 describe('稍后阅读打开成功后才移除', () => {
   it('全部打开等待期间重复点击不会创建重复窗口', async () => {
     const { chromeMock, storageData } = seed();

@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import Favicon from './Favicon';
 
@@ -43,6 +43,25 @@ describe('Favicon', () => {
       'chrome-extension://test-id/_favicon/?pageUrl=https%3A%2F%2Fb.com%2F&size=32',
     );
   });
+
+  it.each([undefined, 'https://a.com/icon.png'])(
+    '声明图标为 %s 时，缓存加载失败改用字母徽标，换 URL 后重新尝试缓存',
+    (favIconUrl) => {
+      const { rerender } = render(<Favicon url="https://a.com/p" favIconUrl={favIconUrl} />);
+      if (favIconUrl) fireEvent.error(screen.getByAltText(''));
+
+      fireEvent.error(screen.getByAltText(''));
+
+      expect(screen.queryByAltText('')).not.toBeInTheDocument();
+      expect(screen.getByText('A')).toBeInTheDocument();
+
+      rerender(<Favicon url="https://b.com/" />);
+      expect(screen.getByAltText('')).toHaveAttribute(
+        'src',
+        'chrome-extension://test-id/_favicon/?pageUrl=https%3A%2F%2Fb.com%2F&size=32',
+      );
+    },
+  );
 
   it('URL 也缺失 → 字母徽标', () => {
     const { container } = render(<Favicon host="x.com" />);

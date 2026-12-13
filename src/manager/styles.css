@@ -205,9 +205,6 @@ aside {
   }
 }
 @media (max-width: 720px) {
-  .tab-host {
-    display: none;
-  }
   .hero-date {
     display: none;
   }
@@ -457,15 +454,6 @@ img.favicon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tab-host {
-  flex: 0 1 auto;
-  max-width: 140px;
-  color: var(--muted);
-  font-size: var(--text-small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* 两行样式（窗口/全部模式及已保存会话）：标题 + URL 子标题 */
 .tab-text {
   flex: 1;
@@ -483,9 +471,6 @@ img.favicon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.row-spacer {
-  flex: 1;
 }
 .dup-badge {
   flex: none;

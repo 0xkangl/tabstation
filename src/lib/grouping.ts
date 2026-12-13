@@ -16,7 +16,7 @@ export function domainGroupKey(url: string): string {
   }
 }
 
-export interface DomainGroup<T extends chrome.tabs.Tab = chrome.tabs.Tab> {
+interface DomainGroup<T extends chrome.tabs.Tab = chrome.tabs.Tab> {
   key: string;
   tabs: T[];
 }

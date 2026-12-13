@@ -32,7 +32,7 @@ export function findDuplicateGroups(tabs: chrome.tabs.Tab[], managerUrl: string)
   return groups;
 }
 
-export interface DedupePlan {
+interface DedupePlan {
   keepIds: number[];
   closeIds: number[];
 }

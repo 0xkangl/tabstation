@@ -3,24 +3,21 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { TabWithId } from '../lib/dedupe';
 import { isCrossCardOver, type DragTabData } from '../lib/dnd';
-import { hostnameOf } from '../lib/grouping';
 import { useLanguage, useT } from '../i18n';
 import Favicon from './Favicon';
 import { formatRelative, lastAccessedDisplay } from '../lib/time';
 import { GripIcon, Icon } from './icons';
 import MoveMenu, { type MoveTarget } from './MoveMenu';
 
-export interface TabRowProps {
+interface TabRowProps {
   tab: TabWithId;
   dupCount?: number;
   dupPreview?: 'keep' | 'close';
   draggable: boolean;
-  /** 两行样式（窗口/全部模式）：标题 + URL 子标题，隐藏域名列 */
-  subUrl?: boolean;
-  /** 不显示行内 favicon（域名视图：图标仅在域名头，spec §5.1） */
-  noFav?: boolean;
+  /** 域名区块已在组头显示站点图标和主机名。 */
   groupHost?: string;
   now: number;
+  onActivateFailure?: () => void;
   registerRow: (tabId: number, el: HTMLElement | null) => void;
   onClose: (tab: TabWithId) => void;
   getMoveTargets?: (tab: TabWithId) => MoveTarget[];
@@ -45,10 +42,9 @@ export default function TabRow({
   dupCount,
   dupPreview,
   draggable,
-  subUrl,
-  noFav,
   groupHost,
   now,
+  onActivateFailure,
   registerRow,
   onClose,
   getMoveTargets,
@@ -85,13 +81,16 @@ export default function TabRow({
         : formatRelative(lang, display.value, display.unit);
 
   const activate = async () => {
-    await chrome.windows.update(tab.windowId, { focused: true });
-    await chrome.tabs.update(tab.id, { active: true });
+    try {
+      await chrome.windows.update(tab.windowId, { focused: true });
+      await chrome.tabs.update(tab.id, { active: true });
+    } catch {
+      onActivateFailure?.();
+    }
   };
 
   const previewClass =
     dupPreview === 'close' ? ' dup-doomed' : dupPreview === 'keep' ? ' dup-keep' : '';
-  const host = hostnameOf(tab.url);
   const moveTargets = getMoveTargets && onMove ? getMoveTargets(tab) : [];
 
   return (
@@ -126,28 +125,20 @@ export default function TabRow({
             <GripIcon />
           </span>
         )}
-        {!noFav && <Favicon url={tab.url} favIconUrl={tab.favIconUrl} />}
+        {groupHost === undefined && <Favicon url={tab.url} favIconUrl={tab.favIconUrl} />}
         {tab.pinned && (
           <span className="tab-pin" title={t('tab.pinned')}>
             <Icon name="pin" size={12} />
           </span>
         )}
-        {subUrl ? (
-          <span className="tab-text">
-            <span className="tab-title">{tab.title}</span>
-            {tab.url && (
-              <span className="tab-url" title={tab.url}>
-                {subtitle(tab.url, groupHost)}
-              </span>
-            )}
-          </span>
-        ) : (
-          <>
-            <span className="tab-title">{tab.title}</span>
-            <span className="tab-host">{host}</span>
-            <span className="row-spacer" />
-          </>
-        )}
+        <span className="tab-text">
+          <span className="tab-title">{tab.title}</span>
+          {tab.url && (
+            <span className="tab-url" title={tab.url}>
+              {subtitle(tab.url, groupHost)}
+            </span>
+          )}
+        </span>
         {dupCount !== undefined &&
           (onDedupe ? (
             <TooltipButton

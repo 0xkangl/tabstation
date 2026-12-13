@@ -504,6 +504,19 @@ describe('一键去重', () => {
     await waitFor(() => expect(chromeMock.tabs.remove).toHaveBeenCalledWith([1]));
   });
 
+  it('去重关闭失败时恢复待删行并提示失败', async () => {
+    const chromeMock = seedDuplicates();
+    chromeMock.tabs.remove.mockRejectedValueOnce(new Error('Remove failed'));
+    render(<App />);
+    const row = (await screen.findByText('D1')).closest('li');
+
+    await userEvent.click(screen.getByRole('button', { name: /一键去重/ }));
+
+    expect(await screen.findByText('操作失败，请重试')).toBeInTheDocument();
+    expect(row).not.toHaveClass('closing');
+    expect(screen.queryByText('已关闭 1 个重复标签页')).not.toBeInTheDocument();
+  });
+
   it('悬停重复行：同组行同步高亮（spec §5.4）', async () => {
     seedDuplicates();
     render(<App />);

@@ -1,7 +1,7 @@
 // 最后浏览时间展示（spec §5.9）：缺失→—；60 秒内→刚刚；其余取最大整数单位
-export type RelativeUnit = 'minute' | 'hour' | 'day' | 'month' | 'year';
+type RelativeUnit = 'minute' | 'hour' | 'day' | 'month' | 'year';
 
-export type LastAccessedDisplay =
+type LastAccessedDisplay =
   | { kind: 'missing' }
   | { kind: 'justNow' }
   | { kind: 'relative'; value: number; unit: RelativeUnit };
